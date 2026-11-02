@@ -48,10 +48,10 @@ ends with "Click to start" (browsers only allow sound after a click). The deskto
 The animator's camera view scales to fill its panel on big screens.
 
 ## Accounts
-See `ACCOUNTS.md` (sign in / create account, the accounts server in `server/`, and Google setup).
+See `ACCOUNTS.md` (sign in / create account, the accounts server in `server/`).
 
 ## Country Tube
-See `TUBE.md` (publish videos and series, watch, like, comment).
+The home-screen **Country Tube** button opens https://country-motion-official.base44.app in your browser.
 
 ## Updating the app later
 Replace `app/index.html` with a new version of the HTML (keep the three `vendor/` script lines
