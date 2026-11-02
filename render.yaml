@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: country-motion-accounts
+    runtime: node
+    region: oregon
+    plan: 0.5c-512mb
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node server.js
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATA_FILE
+        value: /var/data/users.json
+      - key: ALLOW_ORIGIN
+        value: "*"
+      - key: ADMIN_EMAILS
+        value: dominusmilner@gmail.com
+    disk:
+      name: country-motion-accounts-data
+      mountPath: /var/data
+      sizeGB: 1
