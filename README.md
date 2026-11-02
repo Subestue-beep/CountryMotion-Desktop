@@ -40,13 +40,16 @@ load one. (Audio you imported is kept inside the app, not in these files.)
 ## Run without building (for testing)
 `npm install` then `npm start`
 
-## Home screen assets
-`app/assets/sounds/ui-click.mp3`  plays on every click outside the animator
-`app/assets/sounds/ui-hover.mp3`  plays on every hover outside the animator
-(Inside the animator there are no UI sounds.) Menu sounds can be turned off in Settings -> Home screen.
-Home ball flag / uploaded ball image / uploaded background are stored on your computer and set in
-Settings -> Home screen.
+## Home screen, sounds and loading screen
+Everything is inside `app/index.html` (the click/hover sounds and the loading picture are embedded),
+so you can copy just that one file around and it still works.
+Menu sounds can be turned off in Settings -> Home screen. In a normal browser the loading screen
+ends with "Click to start" (browsers only allow sound after a click). The desktop app skips that.
+The animator's camera view scales to fill its panel on big screens.
+
+## Accounts
+See `ACCOUNTS.md` (sign in / create account, the accounts server in `server/`, and Google setup).
 
 ## Updating the app later
 Replace `app/index.html` with a new version of the HTML (keep the three `vendor/` script lines
-as they are, and keep the `app/assets/` folder), then build again.
+as they are), then build again.
