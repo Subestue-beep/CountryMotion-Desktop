@@ -38,6 +38,7 @@ persistent disk for `DATA_FILE`. Passwords travel to this server, so never use p
 | `DATA_FILE` | where accounts are stored (put it on the persistent disk) |
 | `GOOGLE_CLIENT_ID` | your Google Web client ID (for Google sign-in) |
 | `ALLOW_ORIGIN` | default `*` |
+| `ADMIN_EMAILS` | comma-separated admin emails (default `dominusmilner@gmail.com`); admins must use Google sign-in |
 
 Then set `apiUrl:"https://your-server.example.com"` in `app/index.html`.
 

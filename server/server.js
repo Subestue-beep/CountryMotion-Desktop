@@ -27,6 +27,9 @@ const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'users.j
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const TOKENINFO_URL = process.env.GOOGLE_TOKENINFO_URL || 'https://oauth2.googleapis.com/tokeninfo';
 const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN || '*';
+// Admins (can delete any video/comment in Country Tube). Comma-separated emails.
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || 'dominusmilner@gmail.com').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+const isAdminEmail = (e) => ADMIN_EMAILS.includes(String(e).toLowerCase());
 const SESSION_MS = 30 * 24 * 3600 * 1000;
 
 /* ---------- rules (kept identical to the app) ---------- */
@@ -60,7 +63,9 @@ function save() {
 function flush() { clearTimeout(saveTimer); fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true }); fs.writeFileSync(DATA_FILE, JSON.stringify(db)); }
 const byName = (n) => db.users.find((u) => u.key === String(n).toLowerCase());
 const byEmail = (e) => db.users.find((u) => u.email === String(e).toLowerCase());
-const publicUser = (u) => ({ uid: u.id, username: u.username, email: u.email, provider: u.google && !u.pass ? 'google' : 'password' });
+const publicUser = (u) => ({ uid: u.id, username: u.username, email: u.email, provider: u.google && !u.pass ? 'google' : 'password',
+  // Admin only for a Google-verified account: passwords sign-ups aren't email-verified, so anyone could claim an admin email otherwise.
+  isAdmin: isAdminEmail(u.email) && !!u.google && !u.pass });
 
 /* ---------- crypto ---------- */
 const scrypt = (pw, salt) => new Promise((res, rej) => crypto.scrypt(pw, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (e, k) => (e ? rej(e) : res(k))));
@@ -149,6 +154,7 @@ const routes = {
     const ne = nameError(username); if (ne) throw httpErr(400, ne, 'username');
     const pe = pwError(password); if (pe) throw httpErr(400, pe, 'password');
     if (byName(username)) throw httpErr(409, 'That username is already taken.', 'username');
+    if (isAdminEmail(email)) throw httpErr(403, 'That email is reserved for sign-in with Google. Use Continue with Google.', 'email');
     if (byEmail(email)) throw httpErr(409, 'There is already an account with that email. Try signing in.', 'email');
     const pass = await makePass(password);
     const u = await createUser({ email, username, pass });      // re-checks uniqueness after the slow hash

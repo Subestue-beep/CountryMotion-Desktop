@@ -50,6 +50,9 @@ The animator's camera view scales to fill its panel on big screens.
 ## Accounts
 See `ACCOUNTS.md` (sign in / create account, the accounts server in `server/`, and Google setup).
 
+## Country Tube
+See `TUBE.md` (publish videos and series, watch, like, comment).
+
 ## Updating the app later
 Replace `app/index.html` with a new version of the HTML (keep the three `vendor/` script lines
 as they are), then build again.
