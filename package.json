@@ -1,0 +1,25 @@
+{
+  "name": "country-motion",
+  "version": "1.0.0",
+  "description": "Country Motion - countryball animation studio",
+  "author": "Country Motion",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.2.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.countrymotion.app",
+    "productName": "Country Motion",
+    "files": ["main.js", "preload.js", "app/**/*"],
+    "directories": { "buildResources": "build", "output": "dist" },
+    "win": { "icon": "build/icon.png", "target": [ { "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] } ] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "mac": { "icon": "build/icon.png", "category": "public.app-category.graphics-design", "target": [ { "target": "dmg", "arch": ["arm64", "x64"] } ] }
+  }
+}
