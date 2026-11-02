@@ -217,6 +217,34 @@ html.home-on #stm input[type=checkbox],html.home-on #stm input[type=range]{accen
 html.home-on #stm button,html.home-on #stm select{background:#000;color:#fff;border:2px solid #fff;border-radius:12px;padding:.45em .8em;font-weight:700}
 html.home-on #stm button:hover,html.home-on #stm select:hover{background:#161616;box-shadow:0 0 16px rgba(255,255,255,.25)}
 html.home-on #stm button.on{background:#fff;color:#000;outline:0}
+
+/* Animator UI refresh: match the studio's black-frame / white-outline style. */
+:root{--bg:#050506;--p:#0e1013;--p2:#1a1d22;--tx:#f5f5f5;--mu:#a6a6a6;--ac:#fff;--bd:#fff;--btn:#000;--ring:rgba(255,255,255,.2);--sel:#6ec1ff}
+html[data-theme=black]{--bd:#fff;--btn:#000;--ring:rgba(255,255,255,.22)}
+html[data-theme=white]{--bd:#1b1f27;--btn:#fff;--ring:rgba(0,0,0,.14);--sel:#1e88e5}
+html[data-theme=gray]{--bd:#1d2128;--btn:#eef0f3;--ring:rgba(0,0,0,.18);--sel:#2f7fd1}
+body{background:var(--bg)}
+header,aside,main,#tlw,#scb{background:var(--p);border-radius:16px;box-shadow:inset 0 0 0 1.5px var(--ring),0 10px 28px rgba(0,0,0,.4)}
+html.lt header,html.lt aside,html.lt main,html.lt #tlw,html.lt #scb{box-shadow:inset 0 0 0 1.5px var(--ring),0 6px 18px rgba(0,0,0,.08)}
+button,select,textarea,input:not([type=checkbox]):not([type=range]):not([type=color]):not([type=radio]):not([type=file]){background:var(--btn);border:2px solid var(--bd);border-radius:12px;padding:calc(.3em - 1px) calc(.62em - 1px)}
+select,textarea,input:not([type=checkbox]):not([type=range]):not([type=color]):not([type=radio]):not([type=file]){border-color:color-mix(in srgb,var(--bd) 55%,transparent)}
+button:hover{background:var(--p2);border-color:var(--bd);box-shadow:0 0 0 1px color-mix(in srgb,var(--bd) 70%,transparent),0 4px 16px rgba(255,255,255,.12)}
+html.lt button:hover{box-shadow:0 4px 14px rgba(0,0,0,.18)}
+button:active{background:var(--p2)}
+button.pri,#scb button.on,.tabs button.on,.r button.on,#mtabs button.on{background:var(--ac);color:#000;border-color:var(--ac)}
+html.lt button.pri,html.lt #scb button.on,html.lt .tabs button.on,html.lt .r button.on,html.lt #mtabs button.on{color:#fff}
+button.pri:hover,#scb button.on:hover,.tabs button.on:hover,.r button.on:hover{background:#e9e9e9;color:#000}
+html.lt button.pri:hover,html.lt .tabs button.on:hover{background:var(--ac);color:#fff;filter:brightness(1.1)}
+.tabs button{border-radius:999px}
+input:focus,select:focus,textarea:focus{border-color:var(--bd);box-shadow:0 0 0 3px color-mix(in srgb,var(--bd) 22%,transparent)}
+:focus-visible{outline:2px solid var(--bd);outline-offset:2px}
+header>b{color:var(--tx)!important}h4{color:var(--mu);text-transform:uppercase;letter-spacing:.09em}.h,label{color:var(--mu)}
+input[type=range],input[type=checkbox]{accent-color:var(--bd)}#st{color:var(--mu)}
+#cv{border-radius:12px;box-shadow:0 0 0 2px var(--bd),0 16px 44px rgba(0,0,0,.55)}
+html.lt #cv{box-shadow:0 0 0 2px var(--bd),0 10px 30px rgba(0,0,0,.18)}
+#zb button{background:var(--btn)}.card{background:var(--p2);border:2px solid var(--ring);border-radius:14px;padding:2px}.card:hover{border-color:var(--bd);background:var(--p2)}
+#bar,.ruler{border-bottom:1.5px solid var(--ring)}.ruler i{color:var(--mu);border-left-color:var(--ring)}.row{border-bottom-color:var(--ring)}.row.on{background:color-mix(in srgb,var(--bd) 8%,transparent)}
+.k:not(.cut){background:#ffd166;border:2px solid #000;border-radius:3px}.k.s{background:var(--sel);outline:2px solid var(--bd)}#ph{background:#ff4d5e;box-shadow:0 0 12px #ff4d5e,0 0 2px #ff4d5e}#rs{background:var(--ring);border-radius:6px}#rs:hover{background:var(--bd)}#ksp{border-radius:6px}#toast{border:2px solid var(--bd)}
 #hsec .r{margin:8px 0}
 
 @media(max-width:860px){
