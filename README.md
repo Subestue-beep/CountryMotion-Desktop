@@ -104,3 +104,11 @@ Muxers used: `app/vendor/mp4-muxer.js`, `app/vendor/webm-muxer.js` (MIT).
 The app starts in full screen: no title bar, no File/Edit/View/Window menu, and it covers the taskbar.
 Press **F11** to leave or re-enter full screen, or use Settings -> Window -> Full screen.
 Your choice is remembered. (Out of full screen you get a normal window with only the small title bar.)
+
+## Real flag images
+Every countryball flag now uses a real image (with emblems: Canada's maple leaf, Spain's arms, Mexico's eagle, etc.).
+Modern flags come from the flag-icons set; historical ones (Soviet Union, Roman/Byzantine/Holy Roman/Ottoman/Qing, Kingdom of Italy,
+East Germany, Czechoslovakia, Yugoslavia, ...) are drawn by hand. Two entries are left as plain drawn flags:
+"Germany (Reich, 1933-45)" and "Ballia (fictional)". The old drawn version is kept as an automatic fallback if an image fails to load.
+To swap in your own image for a flag:  `node tools/set-flag.js "Canada" my-canada.png`   (`--list` shows the names).
+Files changed: `app/index.html` (search for `FLAGIMG`), new `tools/set-flag.js`.
