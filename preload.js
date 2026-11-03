@@ -5,6 +5,6 @@ contextBridge.exposeInMainWorld('desktop', {
   autosaveSync: (json) => ipcRenderer.sendSync('autosave-sync', json),
   readAuto: () => ipcRenderer.sendSync('read-auto'),
   saveProject: (name, json) => ipcRenderer.invoke('save-project', name, json),
-  fishTTS: (options) => ipcRenderer.invoke('fish-tts', options),
+  fishTTS: (opts) => ipcRenderer.invoke('fish-tts', opts),
   openFolder: () => ipcRenderer.invoke('open-folder')
 });
