@@ -37,6 +37,24 @@ ipcMain.handle('save-project', (e, name, json) => {
   writeAtomic(f, String(json));
   return f;
 });
+// Fish Audio text-to-speech. Done here (not in the page) so there are no browser CORS problems.
+ipcMain.handle('fish-tts', async (e, o) => {
+  try {
+    const key = String((o && o.key) || '').trim(), ref = String((o && o.ref) || '').trim(), text = String((o && o.text) || '').trim();
+    if (!key || !ref || !text) return { ok: false, error: 'Missing API key, voice or text.' };
+    const res = await fetch('https://api.fish.audio/v1/tts', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', model: 's1' },
+      body: JSON.stringify({ text, reference_id: ref, format: 'mp3', mp3_bitrate: 128, normalize: true, latency: 'normal' })
+    });
+    if (!res.ok) {
+      let d = ''; try { d = (await res.text()).slice(0, 200); } catch {}
+      const hint = res.status === 401 ? ' (API key was rejected)' : res.status === 402 ? ' (not enough Fish Audio credit)' : '';
+      return { ok: false, error: 'Fish Audio error ' + res.status + hint + (d ? ': ' + d : '') };
+    }
+    return { ok: true, data: Buffer.from(await res.arrayBuffer()) };
+  } catch (err) { return { ok: false, error: 'Could not reach Fish Audio: ' + err.message }; }
+});
 ipcMain.handle('open-folder', () => { fs.mkdirSync(dataDir(), { recursive: true }); return shell.openPath(dataDir()); });
 
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
