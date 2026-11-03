@@ -55,20 +55,114 @@ ipcMain.handle('fish-tts', async (e, o) => {
     return { ok: true, data: Buffer.from(await res.arrayBuffer()) };
   } catch (err) { return { ok: false, error: 'Could not reach Fish Audio: ' + err.message }; }
 });
+// AI assistant (Google Gemini or Groq). Done here (not in the page) so there are no browser CORS problems.
+// The API key is passed in per request and is never written to disk by this process.
+async function aiFetch(url, init, ms) {
+  const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), ms || 240000);
+  try { return await fetch(url, { ...init, signal: ac.signal }); } finally { clearTimeout(tm); }
+}
+function aiErr(provider, res, body) {
+  let msg = ''; try { const j = JSON.parse(body); msg = (j.error && (j.error.message || j.error)) || ''; } catch {}
+  if (typeof msg !== 'string') msg = JSON.stringify(msg);
+  const hint = res.status === 401 || res.status === 403 ? ' (the API key was rejected)' : res.status === 429 ? ' (rate limit or quota reached, wait a moment and try again)' : res.status === 404 ? ' (that model name does not exist for this key, use "List models")' : '';
+  return provider + ' error ' + res.status + hint + (msg ? ': ' + String(msg).slice(0, 300) : (body ? ': ' + body.slice(0, 200) : ''));
+}
+async function aiCall(o) {
+  const provider = o.provider === 'groq' ? 'groq' : 'gemini';
+  const key = String(o.key || '').trim(), model = String(o.model || '').trim().replace(/^models\//, '');
+  if (!key) return { ok: false, error: 'Paste your ' + (provider === 'groq' ? 'Groq' : 'Gemini') + ' API key first.' };
+  if (!model) return { ok: false, error: 'Choose a model name first.' };
+  let maxOut = Math.max(1024, Math.min(65000, +o.maxTokens || (provider === 'groq' ? 12000 : 32000)));
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let res, body;
+    try {
+      if (provider === 'gemini') {
+        res = await aiFetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: String(o.system || '') }] },
+            contents: [{ role: 'user', parts: [{ text: String(o.prompt || '') }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: o.temperature ?? 0.8, maxOutputTokens: maxOut }
+          })
+        });
+      } else {
+        const b = { model, temperature: o.temperature ?? 0.8, max_tokens: maxOut,
+          messages: [{ role: 'system', content: String(o.system || '') }, { role: 'user', content: String(o.prompt || '') }] };
+        if (attempt === 0) b.response_format = { type: 'json_object' };
+        res = await aiFetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(b)
+        });
+      }
+      body = await res.text();
+    } catch (err) {
+      return { ok: false, error: err && err.name === 'AbortError' ? 'The AI took too long (4 minutes). Try a shorter animation.' : 'Could not reach ' + provider + ': ' + err.message };
+    }
+    if (!res.ok) {
+      // some models reject a big token limit or JSON mode: retry with safer settings
+      if (res.status === 400 && attempt < 2 && /max.*token|token.*limit|context|response_format|json/i.test(body)) { maxOut = Math.min(maxOut, 8000); continue; }
+      return { ok: false, error: aiErr(provider, res, body) };
+    }
+    let j; try { j = JSON.parse(body); } catch { return { ok: false, error: 'The AI sent back something unreadable.' }; }
+    if (provider === 'gemini') {
+      const c = j.candidates && j.candidates[0];
+      if (!c) return { ok: false, error: 'Gemini returned nothing' + (j.promptFeedback && j.promptFeedback.blockReason ? ' (blocked: ' + j.promptFeedback.blockReason + ')' : '') + '. Try rewording the idea.' };
+      const text = ((c.content && c.content.parts) || []).map(p => p.text || '').join('');
+      return text ? { ok: true, text, finish: c.finishReason || '' } : { ok: false, error: 'Gemini returned an empty answer (' + (c.finishReason || 'no reason given') + '). Try again or reword the idea.' };
+    }
+    const c = j.choices && j.choices[0];
+    const text = c && c.message && c.message.content || '';
+    return text ? { ok: true, text, finish: c.finish_reason === 'length' ? 'MAX_TOKENS' : (c.finish_reason || '') } : { ok: false, error: 'Groq returned an empty answer. Try again.' };
+  }
+  return { ok: false, error: 'The AI request failed.' };
+}
+ipcMain.handle('ai-chat', async (e, o) => { try { return await aiCall(o || {}); } catch (err) { return { ok: false, error: String(err && err.message || err) }; } });
+ipcMain.handle('ai-models', async (e, o) => {
+  try {
+    const provider = o && o.provider === 'groq' ? 'groq' : 'gemini', key = String((o && o.key) || '').trim();
+    if (!key) return { ok: false, error: 'Paste your API key first.' };
+    if (provider === 'gemini') {
+      const res = await aiFetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } }, 30000);
+      const body = await res.text(); if (!res.ok) return { ok: false, error: aiErr('Gemini', res, body) };
+      const list = (JSON.parse(body).models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''))
+        .filter(n => /^gemini/i.test(n) && !/embed|tts|image|live|audio|robotics|vision|aqa/i.test(n));
+      return { ok: true, models: list };
+    }
+    const res = await aiFetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + key } }, 30000);
+    const body = await res.text(); if (!res.ok) return { ok: false, error: aiErr('Groq', res, body) };
+    const list = (JSON.parse(body).data || []).map(m => m.id).filter(n => !/whisper|guard|tts|playai|embed|orpheus/i.test(n));
+    return { ok: true, models: list };
+  } catch (err) { return { ok: false, error: 'Could not load the model list: ' + (err && err.message || err) }; }
+});
+// Window preferences (remembers whether you left the app in full screen)
+const prefFile = () => path.join(app.getPath('userData'), 'window-prefs.json');
+const readPrefs = () => { try { return JSON.parse(fs.readFileSync(prefFile(), 'utf8')); } catch { return {}; } };
+const writePrefs = (p) => { try { fs.mkdirSync(path.dirname(prefFile()), { recursive: true }); fs.writeFileSync(prefFile(), JSON.stringify(p)); } catch {} };
+ipcMain.handle('set-fullscreen', (e, on) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) w.setFullScreen(!!on); return !!on; });
+ipcMain.on('get-fullscreen', (e) => { const w = BrowserWindow.fromWebContents(e.sender); e.returnValue = !!(w && w.isFullScreen()); });
 ipcMain.handle('open-folder', () => { fs.mkdirSync(dataDir(), { recursive: true }); return shell.openPath(dataDir()); });
 
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 function createWindow() {
+  const prefs = readPrefs();
   const win = new BrowserWindow({
     width: 1500, height: 940, minWidth: 900, minHeight: 600,
+    fullscreen: prefs.fullscreen !== false,   // full screen by default: no title bar, no menu, covers the taskbar
+    autoHideMenuBar: false,
     backgroundColor: '#1d2027', title: 'Country Motion',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: true,
       backgroundThrottling: false   // keeps video export running at full speed if the window is covered
     }
+  });
+  win.setMenuBarVisibility(false);            // File / Edit / View / Window bar stays hidden (Windows + Linux)
+  const saveFS = () => writePrefs({ ...readPrefs(), fullscreen: win.isFullScreen() });
+  win.on('enter-full-screen', saveFS);
+  win.on('leave-full-screen', saveFS);
+  win.webContents.on('before-input-event', (e, input) => {
+    if (input.type === 'keyDown' && input.key === 'F11') { e.preventDefault(); win.setFullScreen(!win.isFullScreen()); }
   });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -92,7 +186,7 @@ if (!app.requestSingleInstanceLock()) {
         { type: 'separator' }, mac ? { role: 'close' } : { role: 'quit' } ] },
       { role: 'editMenu' },
       { label: 'View', submenu: [
-        { role: 'togglefullscreen' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' },
+        { label: 'Toggle Full Screen (F11)', click: () => { const w = BrowserWindow.getFocusedWindow(); if (w) w.setFullScreen(!w.isFullScreen()); } }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' },
         { type: 'separator' }, { role: 'toggleDevTools' } ] },
       { role: 'windowMenu' }
     ]));

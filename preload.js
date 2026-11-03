@@ -6,5 +6,9 @@ contextBridge.exposeInMainWorld('desktop', {
   readAuto: () => ipcRenderer.sendSync('read-auto'),
   saveProject: (name, json) => ipcRenderer.invoke('save-project', name, json),
   fishTTS: (opts) => ipcRenderer.invoke('fish-tts', opts),
-  openFolder: () => ipcRenderer.invoke('open-folder')
+  aiChat: (opts) => ipcRenderer.invoke('ai-chat', opts),
+  aiModels: (opts) => ipcRenderer.invoke('ai-models', opts),
+  openFolder: () => ipcRenderer.invoke('open-folder'),
+  setFullscreen: (on) => ipcRenderer.invoke('set-fullscreen', on),
+  getFullscreen: () => ipcRenderer.sendSync('get-fullscreen')
 });
