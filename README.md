@@ -33,7 +33,7 @@ Documents/Country Motion/
   Autosave/autosave-previous.json   older copy, in case a file is ever damaged
   Projects/<name>.cbanim.json       every project you save (Ctrl/Cmd+S or the Saves screen)
                                     + a .bak copy of the previous version
-Menu: File -> Open data folder.  The app also keeps its normal in-app copy; the files above
+Open it from Settings -> Window -> Open data folder.  The app also keeps its normal in-app copy; the files above
 are your safety net and can be copied, emailed or backed up. Use the in-app "Open" button to
 load one. (Audio you imported is kept inside the app, not in these files.)
 
@@ -43,9 +43,46 @@ load one. (Audio you imported is kept inside the app, not in these files.)
 ## Home screen, sounds and loading screen
 Everything is inside `app/index.html` (the click/hover sounds and the loading picture are embedded),
 so you can copy just that one file around and it still works.
-Menu sounds can be turned off in Settings -> Home screen. In a normal browser the loading screen
+Button click/hover sounds play on the home screen and inside the animator studio. They can be turned off in Settings -> Home screen. In a normal browser the loading screen
 ends with "Click to start" (browsers only allow sound after a click). The desktop app skips that.
 The animator's camera view scales to fill its panel on big screens.
+
+## Fish Audio voices (speech bubbles / text)
+Select a speech bubble or any text object. In the side panel, under **Fish Audio voice**, paste your
+Fish Audio API key and the voice ID (the long ID of the voice, not a link), then press **Generate voice**.
+The spoken audio is added to the timeline at the playhead and saved in your audio library.
+The key and voice ID are stored only in this app's local settings (not inside project files).
+
+## Movable flag (2D countryballs)
+Select a 2D countryball and tick **Movable flag** (side panel, under Eyes). The flag then slides inside
+the ball in the direction the eyes look, so it feels more 3D. Use **Flag follow amount** to make it
+subtler or stronger. It follows the Eye X / Eye Y keyframes automatically, so it also shows in exports.
+
+## AI Animator (Gemini or Groq)
+Press **✨ AI** in the top bar of the animator.
+1. Pick **Google Gemini** or **Groq**, paste your API key and press **Get a free key** if you need one
+   (Gemini: https://aistudio.google.com/apikey, Groq: https://console.groq.com/keys). Press **List models** to see which
+   models your key can use; the defaults are `gemini-3.5-flash` and `openai/gpt-oss-120b`. Model names change over
+   time, so if you get a "model not found" message just pick another one from the list.
+2. Describe the animation (or click an example chip), choose 2D or 3D and a length, then **Generate**.
+3. What it can do with the "What to do" menu:
+   - **New project**: builds a whole animation (scenes, countryballs, hats/props, speech/thought/narration text,
+     backgrounds, camera moves, squash and stretch, blinks and eye looks). Undo brings your old project back.
+   - **Add as new scene(s)**: continues your project after the scenes you already have.
+   - **Add to the scene I am in**: adds new characters/text to the current scene only.
+   - **Change the scene I am in**: describe a change ("make it faster", "add a sad ending", "give France a crown").
+     Things the AI cannot see (TVs, imported 3D models, scenery, audio) are left untouched.
+Everything it makes is normal objects and keyframes, so you can still move things and edit keys on the timeline.
+Your key is kept in this app's local settings (never inside project files or exports). Requests go from the app to the
+provider you chose and nowhere else; the desktop app makes them from its main process so there are no browser CORS problems.
+It needs internet. In 3D, props/scenery are static (only countryballs, text and the camera move).
+Files changed for this: `app/index.html` (panel + converter, search for `AI ANIMATOR`), `main.js` and `preload.js` (network calls).
+
+## Eye styles
+Select a countryball and pick **Eyes** in the side panel (2D and 3D). Besides the originals there are five more:
+**Mad**, **Pleased**, **Sad**, **Wink** (a half-closed left eye and a round right eye) and **Happy** (the "Half" eye upside down).
+They can be keyframed and blend smoothly into each other like the other eyes, and the AI Animator knows about them too.
+The shapes live in `app/index.html` (search for `EYD`); `Wink` is the only style with a different shape per eye (`EYA`).
 
 ## Accounts
 See `ACCOUNTS.md` (sign in / create account, the accounts server in `server/`).
@@ -56,3 +93,14 @@ The home-screen **Country Tube** button opens https://country-motion-official.ba
 ## Updating the app later
 Replace `app/index.html` with a new version of the HTML (keep the three `vendor/` script lines
 as they are), then build again.
+
+## Video export (frame-exact, not choppy)
+Export renders every frame at its exact time (frame n = n / fps) and encodes it with WebCodecs, then mixes the
+audio offline. A slow computer just makes the export take longer; it can no longer drop frames. The progress text
+shows the frame count and time left. If WebCodecs is not available the app falls back to the old live recorder.
+Muxers used: `app/vendor/mp4-muxer.js`, `app/vendor/webm-muxer.js` (MIT).
+
+## Full screen / no title bar
+The app starts in full screen: no title bar, no File/Edit/View/Window menu, and it covers the taskbar.
+Press **F11** to leave or re-enter full screen, or use Settings -> Window -> Full screen.
+Your choice is remembered. (Out of full screen you get a normal window with only the small title bar.)

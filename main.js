@@ -67,13 +67,29 @@ function aiErr(provider, res, body) {
   const hint = res.status === 401 || res.status === 403 ? ' (the API key was rejected)' : res.status === 429 ? ' (rate limit or quota reached, wait a moment and try again)' : res.status === 404 ? ' (that model name does not exist for this key, use "List models")' : '';
   return provider + ' error ' + res.status + hint + (msg ? ': ' + String(msg).slice(0, 300) : (body ? ': ' + body.slice(0, 200) : ''));
 }
+const PREFER = { gemini: [/^gemini-3\.5-flash$/, /^gemini-3.*flash(?!.*lite)/, /^gemini-3.*flash/, /^gemini-3.*pro/, /^gemini-2\.5-pro$/], groq: [/^openai\/gpt-oss-120b$/, /^qwen\/qwen3\.8/, /^qwen\/qwen3\.6/, /^openai\/gpt-oss-20b$/] };
+async function pickLiveModel(provider, key, bad) {
+  try {
+    const r = await aiFetch(provider === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200' : 'https://api.groq.com/openai/v1/models',
+      { headers: provider === 'gemini' ? { 'x-goog-api-key': key } : { Authorization: 'Bearer ' + key } }, 30000);
+    if (!r.ok) return null; const j = await r.json();
+    const names = provider === 'gemini'
+      ? (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, '')).filter(n => /^gemini/i.test(n) && !/embed|tts|image|live|audio|robotics|vision|aqa|preview-0|customtools/i.test(n))
+      : (j.data || []).map(m => m.id).filter(n => !/whisper|guard|tts|playai|embed|orpheus|safeguard|compound/i.test(n));
+    for (const re of PREFER[provider]) { const hit = names.find(n => n !== bad && re.test(n)); if (hit) return hit; }
+    return null;
+  } catch { return null; }
+}
 async function aiCall(o) {
   const provider = o.provider === 'groq' ? 'groq' : 'gemini';
-  const key = String(o.key || '').trim(), model = String(o.model || '').trim().replace(/^models\//, '');
+  let model = String(o.model || '').trim().replace(/^models\//, '');
+  const key = String(o.key || '').trim();
   if (!key) return { ok: false, error: 'Paste your ' + (provider === 'groq' ? 'Groq' : 'Gemini') + ' API key first.' };
   if (!model) return { ok: false, error: 'Choose a model name first.' };
-  let maxOut = Math.max(1024, Math.min(65000, +o.maxTokens || (provider === 'groq' ? 12000 : 32000)));
-  for (let attempt = 0; attempt < 3; attempt++) {
+  // Groq's free plan allows only ~8000 tokens/minute PER REQUEST (prompt + max output), so keep the output cap small there.
+  let maxOut = Math.max(1024, Math.min(65000, +o.maxTokens || (provider === 'groq' ? 4500 : 32000)));
+  let switched = false;
+  for (let attempt = 0; attempt < 5; attempt++) {
     let res, body;
     try {
       if (provider === 'gemini') {
@@ -88,6 +104,7 @@ async function aiCall(o) {
       } else {
         const b = { model, temperature: o.temperature ?? 0.8, max_tokens: maxOut,
           messages: [{ role: 'system', content: String(o.system || '') }, { role: 'user', content: String(o.prompt || '') }] };
+        if (/gpt-oss/i.test(model)) b.reasoning_effort = 'low';
         if (attempt === 0) b.response_format = { type: 'json_object' };
         res = await aiFetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(b)
@@ -99,19 +116,25 @@ async function aiCall(o) {
     }
     if (!res.ok) {
       // some models reject a big token limit or JSON mode: retry with safer settings
-      if (res.status === 400 && attempt < 2 && /max.*token|token.*limit|context|response_format|json/i.test(body)) { maxOut = Math.min(maxOut, 8000); continue; }
-      return { ok: false, error: aiErr(provider, res, body) };
+      if (res.status === 400 && attempt < 4 && /max.*token|token.*limit|context|response_format|json/i.test(body)) { maxOut = Math.min(maxOut, 8000); continue; }
+      // Groq: "Request too large ... tokens per minute" (HTTP 413, sometimes 429): ask for a shorter answer and retry
+      if ((res.status === 413 || res.status === 429) && attempt < 4 && /too large|requested/i.test(body) && maxOut > 2000) { maxOut = Math.max(2000, Math.floor(maxOut * 0.6)); continue; }
+      // The saved model was retired (404 / decommissioned): switch to a live one from the provider's own list, once.
+      if (!switched && (res.status === 404 || /decommission|no longer available|deprecated|not found/i.test(body))) {
+        const alt = await pickLiveModel(provider, key, model); if (alt) { switched = true; model = alt; res = null; continue; }
+      }
+      return { ok: false, error: aiErr(provider, res, body) + (switched ? '' : '') };
     }
     let j; try { j = JSON.parse(body); } catch { return { ok: false, error: 'The AI sent back something unreadable.' }; }
     if (provider === 'gemini') {
       const c = j.candidates && j.candidates[0];
       if (!c) return { ok: false, error: 'Gemini returned nothing' + (j.promptFeedback && j.promptFeedback.blockReason ? ' (blocked: ' + j.promptFeedback.blockReason + ')' : '') + '. Try rewording the idea.' };
       const text = ((c.content && c.content.parts) || []).map(p => p.text || '').join('');
-      return text ? { ok: true, text, finish: c.finishReason || '' } : { ok: false, error: 'Gemini returned an empty answer (' + (c.finishReason || 'no reason given') + '). Try again or reword the idea.' };
+      return text ? { ok: true, text, finish: c.finishReason || '', model } : { ok: false, error: 'Gemini returned an empty answer (' + (c.finishReason || 'no reason given') + '). Try again or reword the idea.' };
     }
     const c = j.choices && j.choices[0];
     const text = c && c.message && c.message.content || '';
-    return text ? { ok: true, text, finish: c.finish_reason === 'length' ? 'MAX_TOKENS' : (c.finish_reason || '') } : { ok: false, error: 'Groq returned an empty answer. Try again.' };
+    return text ? { ok: true, text, finish: c.finish_reason === 'length' ? 'MAX_TOKENS' : (c.finish_reason || ''), model } : { ok: false, error: 'Groq returned an empty answer. Try again.' };
   }
   return { ok: false, error: 'The AI request failed.' };
 }
