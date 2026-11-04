@@ -52,6 +52,7 @@ Select a speech bubble or any text object. In the side panel, under **Fish Audio
 Fish Audio API key and the voice ID (the long ID of the voice, not a link), then press **Generate voice**.
 The spoken audio is added to the timeline at the playhead and saved in your audio library.
 The key and voice ID are stored only in this app's local settings (not inside project files).
+Type a name and press **Save voice** to keep a voice link; saved voices show as buttons under the Voice ID box. Click a name to fill the voice in automatically, or the x next to it to remove it. The "Save the voice automatically when I generate" checkbox turns automatic saving on or off (Save voice always works).
 
 ## Movable flag (2D countryballs)
 Select a 2D countryball and tick **Movable flag** (side panel, under Eyes). The flag then slides inside
@@ -112,3 +113,19 @@ East Germany, Czechoslovakia, Yugoslavia, ...) are drawn by hand. Two entries ar
 "Germany (Reich, 1933-45)" and "Ballia (fictional)". The old drawn version is kept as an automatic fallback if an image fails to load.
 To swap in your own image for a flag:  `node tools/set-flag.js "Canada" my-canada.png`   (`--list` shows the names).
 Files changed: `app/index.html` (search for `FLAGIMG`), new `tools/set-flag.js`.
+
+## Update log (v1.8.0 and later)
+Home screen -> **Update log** (also in Settings -> About) lists every version, newest first, starting at 1.8.0.
+To add an entry for a new release, open `app/index.html`, find `const UPDATES=[` and copy the top block above the
+existing ones (change `v`, `date`, `title` and the items; `t` is `"new"`, `"better"` or `"fix"`).
+Also change `APP_VER` right above it and `"version"` in `package.json`.
+
+## Realistic shaders and advanced lighting (3D only)
+In a 3D project open the **Sky & ground** tab and scroll to **Realistic shaders**. Tick it to switch the scene from the
+flat cartoon look to physically based materials with sky reflections and filmic tone mapping. It is off by default.
+- Quick looks: Natural, Cinematic, Glossy toy, Soft clay, Studio metal (then tweak anything).
+- Materials: roughness, metalness, clear-coat gloss, sky reflections.
+- Advanced lighting: tone mapping, exposure, sun temperature, ambient level, fill/bounce light, rim (back) light.
+- Shadows: style (hard / soft / smooth / blurry), quality up to 4096, softness, shadow area, bias.
+Settings are saved per scene, work with undo/redo and are used by exports. On a slow graphics card keep shadow quality
+at High or lower and avoid the Blurry style at Ultra.
