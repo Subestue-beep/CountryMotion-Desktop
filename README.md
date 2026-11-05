@@ -114,6 +114,21 @@ East Germany, Czechoslovakia, Yugoslavia, ...) are drawn by hand. Two entries ar
 To swap in your own image for a flag:  `node tools/set-flag.js "Canada" my-canada.png`   (`--list` shows the names).
 Files changed: `app/index.html` (search for `FLAGIMG`), new `tools/set-flag.js`.
 
+## Audio editing: fades, trimming, speed and pitch (v1.8.5)
+Click a sound on the timeline (the purple bar). In the side panel:
+- **Fade in / Fade out** sliders - drag right for a longer fade. The dark corners on the bar show how long each fade is.
+- **Cut from beginning / Cut at end** - exact times. You can also just **drag the left or right edge** of the purple bar
+  to cut off the start or the end of the sound, like in any video editor. Nothing is deleted: drag the edge back out to restore it.
+  Dragging the left edge keeps the rest of the sound in the same place on the timeline.
+- **Speed** (0.25x - 4x) slows a sound down or speeds it up. The pitch stays the same, so a voice does not turn into a chipmunk.
+  Tick **Speed also changes the pitch** if you want the tape / record effect instead.
+- **Pitch** (-24 to +24 semitones, 12 = one octave) makes the sound deeper (negative) or higher (positive) without changing its length.
+  **Deep voice / Normal / High voice** buttons set it quickly. Speed and pitch can be combined.
+- **Reset all edits** puts the clip back to the original sound.
+The first time you play after changing speed or pitch the app prepares the sound, which can take a second or two for long music.
+Fades, trims, speed and pitch play in the animator and are included in MP4 / WebM exports. Old projects open unchanged.
+Files changed: `app/index.html` (search for `clipPlay`), `package.json`, this README.
+
 ## Update log (v1.8.0 and later)
 Home screen -> **Update log** (also in Settings -> About) lists every version, newest first, starting at 1.8.0.
 To add an entry for a new release, open `app/index.html`, find `const UPDATES=[` and copy the top block above the
