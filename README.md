@@ -114,6 +114,17 @@ East Germany, Czechoslovakia, Yugoslavia, ...) are drawn by hand. Two entries ar
 To swap in your own image for a flag:  `node tools/set-flag.js "Canada" my-canada.png`   (`--list` shows the names).
 Files changed: `app/index.html` (search for `FLAGIMG`), new `tools/set-flag.js`.
 
+## Talk to audio - countryballs talk by themselves (v1.9.0)
+Select a countryball (2D or 3D), then in the side panel tick **Talk to audio**. The ball now moves with the sound, no keyframes needed:
+- **Louder = taller.** The ball stretches taller (and a bit thinner) with the volume of the sound.
+- **Spike then fall = deep squash.** When a loud hit ends, the ball squashes down deeper. After a softer sound it only squashes a little and settles back to normal size.
+- **Listen to** - choose one sound, or all sounds in the scene. Two balls can talk to two different voices in the same scene.
+- **Fast way:** click a sound on the timeline and pick a countryball under *Make a countryball talk to this sound*.
+- Sliders: **How tall it gets**, **Squash after a loud hit**, **Ignore quiet noise** (raise it if background noise makes the ball twitch), **Bounce speed** (lower = slower, bigger squash).
+- It follows the sound's trim, speed, volume and fades, so cutting or slowing the sound moves the talking with it. It is included in MP4 / WebM exports.
+- Your own Width / Height keyframes still work; the talking is added on top and never changes your sliders or keyframes. Untick the box to turn it off.
+Files changed: `app/index.html` (search for `talkTrack` and `evR`), `package.json`, this README.
+
 ## Audio editing: fades, trimming, speed and pitch (v1.8.5)
 Click a sound on the timeline (the purple bar). In the side panel:
 - **Fade in / Fade out** sliders - drag right for a longer fade. The dark corners on the bar show how long each fade is.
