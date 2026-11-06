@@ -79,6 +79,17 @@ provider you chose and nowhere else; the desktop app makes them from its main pr
 It needs internet. In 3D, props/scenery are static (only countryballs, text and the camera move).
 Files changed for this: `app/index.html` (panel + converter, search for `AI ANIMATOR`), `main.js` and `preload.js` (network calls).
 
+## Data panels (v1.9.5)
+Open **Scene & text** (2D mode) and look under **Data panels**. Each button drops an animated panel into the scene:
+**Bar graph / race**, **Pie graph** (optional donut), **Line graph**, **Leaderboard**, **Counter**, **Gauge rings**, **Image** and **Video** (MP4, MKV, WebM, MOV).
+Select a panel to edit it. Graph numbers are plain text, one row per line: `Name, 10`. Give a bar graph more numbers
+(`Name, 10, 40, 90`) and the bars race through the steps; fill in **Step labels** (`2000, 2010, 2020`) to show the year.
+Add `| #ff0000` at the end of a row to pick its colour. Panels can come in with Pop / Slide / Fade, float / pulse / sway while showing,
+and have their own animation length and start delay. They start when they appear (the Appears key); **Start animation at playhead** restarts them.
+Panels move, rotate, scale and fade with the normal sliders and keyframes, and are saved with the project. Images are stored inside the project (shrunk to 1280 px);
+videos are kept in the app like the TV's videos, so re-upload them if you move a project to another computer.
+The code lives in `app/index.html` (search for `DATA PANELS`). 3D mode does not have data panels yet.
+
 ## Eye styles
 Select a countryball and pick **Eyes** in the side panel (2D and 3D). Besides the originals there are five more:
 **Mad**, **Pleased**, **Sad**, **Wink** (a half-closed left eye and a round right eye) and **Happy** (the "Half" eye upside down).
