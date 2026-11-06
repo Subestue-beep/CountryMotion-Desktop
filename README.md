@@ -88,7 +88,7 @@ Add `| #ff0000` at the end of a row to pick its colour. Panels can come in with 
 and have their own animation length and start delay. They start when they appear (the Appears key); **Start animation at playhead** restarts them.
 Panels move, rotate, scale and fade with the normal sliders and keyframes, and are saved with the project. Images are stored inside the project (shrunk to 1280 px);
 videos are kept in the app like the TV's videos, so re-upload them if you move a project to another computer.
-The code lives in `app/index.html` (search for `DATA PANELS`). 3D mode does not have data panels yet.
+The code lives in `app/index.html` (search for `DATA PANELS`). In 3D mode (Text tab) they are floating screens: move, turn and scale them like any 3D object.
 
 ## Eye styles
 Select a countryball and pick **Eyes** in the side panel (2D and 3D). Besides the originals there are five more:
