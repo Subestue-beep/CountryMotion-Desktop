@@ -118,7 +118,7 @@ Files changed: `app/index.html` (search for `FLAGIMG`), new `tools/set-flag.js`.
 Select a countryball (2D or 3D), then in the side panel tick **Talk to audio**. The ball now moves with the sound, no keyframes needed:
 - **Louder = taller.** The ball stretches taller (and a bit thinner) with the volume of the sound.
 - **Spike then fall = deep squash.** When a loud hit ends, the ball squashes down deeper. After a softer sound it only squashes a little and settles back to normal size.
-- **Listen to** - choose one sound, or all sounds in the scene. Two balls can talk to two different voices in the same scene.
+- **Talk on these sounds** - a checkbox for every sound in the scene. Untick a sound and the ball ignores it; tick it to let the ball talk on it again. Each ball has its own set, so two balls can talk to two different voices in the same scene. New sounds start ticked.
 - **Fast way:** click a sound on the timeline and pick a countryball under *Make a countryball talk to this sound*.
 - Sliders: **How tall it gets**, **Squash after a loud hit**, **Ignore quiet noise** (raise it if background noise makes the ball twitch), **Bounce speed** (lower = slower, bigger squash).
 - It follows the sound's trim, speed, volume and fades, so cutting or slowing the sound moves the talking with it. It is included in MP4 / WebM exports.
