@@ -167,20 +167,13 @@ flat cartoon look to physically based materials with sky reflections and filmic 
 Settings are saved per scene, work with undo/redo and are used by exports. On a slow graphics card keep shadow quality
 at High or lower and avoid the Blurry style at Ultra.
 
-## VFX, Country-Paint (face paint) and injuries (v1.11.0)
-**VFX tab** (library, 2D and 3D): click an effect to drop it in the scene. If a countryball is selected it goes onto that ball.
-Adding one adds a keyframe at the playhead, so it starts exactly there. In the Inspector, **Auto-delete here** adds a keyframe that
-removes it, **Play again here** fires it again, and you can set Auto-remove after N seconds, speed, mirror, loop and a new random look.
-Ready-made: gunshot (small), explosion, shockwave, slash, bullet hole, blood splatter, blood hit, three picture blood splats,
-smoke, dust, fire, sparks, lightning, hit star, water splash, confetti, hearts, magic sparkle.
-The **VFX maker** (bottom of the VFX tab) builds your own effect with a live preview; add it, save it to My VFX or export a `.cmvfx.json`.
-**Import image as VFX** and **Import VFX file** are in the same tab. Effects are worked out from the time alone, so scrubbing and exports match.
+## What is new in 1.11.x
+**1.11.2** adds the **Face paint editor** (big ball, drag / resize / turn paints, add several images at once or drop them on the ball), makes blood image paints visible as soon as they are added, fixes paint on non-round 3D balls, and restores the green/purple equip and paint keyframe diamonds.
 
-**Country-Paint**: select a countryball (2D or 3D) and use the Country-Paint section of the Inspector. Pick a paint to put it on the face
-(a green keyframe diamond is added at the playhead); **Remove here** adds a purple auto-delete diamond. Paints can be moved, sized, turned,
-mirrored, recoloured and faded. **Import image as paint** and **Make custom paint** (a drawing pad) make your own; save them to My paints.
-Images are stored once per project (`pimg` in the project file) and are not part of undo history.
+**1.11.0** added VFX, Country-Paint (face paint) and injuries:
+- **VFX tab** (library, 2D and 3D): click an effect to drop it in the scene (onto the selected countryball if there is one). It starts at the playhead (a keyframe is added). In the Inspector, **Auto-delete here** adds a keyframe that removes it and **Play again here** fires it again. Ready-made: gunshot (small), explosion, shockwave, slash, bullet hole, blood splatter, blood hit, three picture blood splats, smoke, dust, fire, sparks, lightning, hit star, water splash, confetti, hearts, magic sparkle.
+- **VFX maker** (bottom of the VFX tab): build your own effect with a live preview; add it, save it to My VFX or export a `.cmvfx.json`. **Import image as VFX** and **Import VFX file** are in the same tab. Effects are computed from the time alone, so scrubbing and exports match.
+- **Country-Paint**: put paint on a countryball (2D or 3D). A green diamond is added at the playhead; **Remove here** adds a purple auto-delete diamond. **Import image as paint** and **Make custom paint** (drawing pad) make your own, and My paints keeps them. Images are stored once per project (`pimg`) and are not part of undo history.
+- **Injuries**: Intensity 1 (a scrape) to 5 (a beating), then **Injure here** auto-generates blood splatters, cuts, scratches, bruises and drips in one keyframe. **Heal here** adds the auto-delete keyframe.
 
-**Injuries**: Intensity 1 (a scrape) to 5 (a beating), then **Injure here**. It auto-generates blood splatters, cuts, scratches, bruises and
-drips in one keyframe. **Heal here** adds the auto-delete keyframe; **Remove all injuries** clears them.
-Files changed: `app/index.html` only (search for `v1.11.0`). The three built-in blood pictures are embedded in it.
+Code lives in `app/index.html` (search for `v1.11.0`). The three blood pictures are embedded in it.

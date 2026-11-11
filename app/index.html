@@ -1036,7 +1036,7 @@ function fxSplat(c,L,li,lt,seed){
     c.beginPath();c.arc(x,y,s*(u<1?.7+.3*u:1),0,6.2832);c.fill();
     if(L.drips&&dripT>.7&&s>5&&u>=1){const dt=Math.min(1,(a-fly)/1.1),len=(14+s*3.2)*fxEO(dt);c.lineWidth=Math.max(2,s*.5);c.beginPath();c.moveTo(x,y);c.lineTo(x,y+len);c.stroke();c.beginPath();c.arc(x,y+len,Math.max(1.5,s*.34),0,6.2832);c.fill();c.lineWidth=1}}
   c.restore()}
-function fxImgLayer(c,L,li,lt,seed,age){const a=lt-(L.at||0);if(a<0)return;const im=fxImg(L.src);if(!im)return;const r=fxR(fxH(seed,li,3)),rot=("r"==L.rot?r()*6.28:(L.rot||0)*Math.PI/180),fl=L.flip&&r()>.5?-1:1,k=(L.size||240)/Math.max(im.naturalWidth,im.naturalHeight),pop=L.pop||.12,e=fxBack(a/pop),s=(.45+.55*e)*k,al=(null==L.a?1:L.a)*Math.min(1,a/(pop*.6));c.save();c.globalAlpha*=Math.max(0,Math.min(1,al));c.rotate(rot);c.scale(fl*s,s);c.drawImage(im,-im.naturalWidth/2,-im.naturalHeight/2);c.restore()}
+function fxImgLayer(c,L,li,lt,seed,age){const a=lt-(L.at||0);if(a<0)return;const im=fxImg(L.src);if(!im)return;const r=fxR(fxH(seed,li,3)),rot=("r"==L.rot?r()*6.28:(L.rot||0)*Math.PI/180),fl=L.flip&&r()>.5?-1:1,k=(L.size||240)/Math.max(im.naturalWidth,im.naturalHeight),pop=L.pop||.12,e=fxBack(a/pop),s=(.45+.55*e)*k,al=(null==L.a?1:L.a)*(.6+.4*Math.min(1,a/(pop*.6)));c.save();c.globalAlpha*=Math.max(0,Math.min(1,al));c.rotate(rot);c.scale(fl*s,s);c.drawImage(im,-im.naturalWidth/2,-im.naturalHeight/2);c.restore()}
 function fxBolt(c,L,li,lt,seed){const u=(lt-(L.at||0))/(L.d||.4);if(u<0||u>1)return;const fr=Math.floor(lt*24),r=fxR(fxH(seed,li,fr>>1)),len=L.len||260,segs=9;if(fr%2&&u>.5)return;const pts=[];let x=(r()-.5)*40;for(let i=0;i<=segs;i++){const yy=-len+len*i/segs;pts.push([i==segs?0:x,yy]);x+=(r()-.5)*70;x*=.8}
   c.save();c.lineCap="round";c.lineJoin="round";c.globalCompositeOperation="lighter";const al=1-u*u;[[18,.18],[9,.4],[3.5,1]].forEach(([w,a],q)=>{c.strokeStyle=q<2?fxRGBA(fxRGB(L.c||"#7fb6ff"),a*al):fxRGBA([255,255,255],al);c.lineWidth=w;c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke()});
   for(let b=0;b<2;b++){const i=2+Math.floor(r()*5),p=pts[i];let bx=p[0],by=p[1];c.strokeStyle=fxRGBA(fxRGB("#bcd8ff"),.8*al);c.lineWidth=2;c.beginPath();c.moveTo(bx,by);for(let j=0;j<4;j++){bx+=(b?1:-1)*(14+r()*22);by+=10+r()*20;c.lineTo(bx,by)}c.stroke()}c.restore()}
@@ -1164,9 +1164,9 @@ var FPKR=null;
 function FPK(){if(FPKR)return FPKR;const T=6.2832,K={};
   const add=(id,n,e,x,y,s,col,d,img)=>K[id]={n:n,e:e,x:x,y:y,s:s,col:col,d:d,img:img};
   const blob=(c,x,y,rx,ry)=>{c.beginPath();c.ellipse(x,y,rx,ry,0,0,T);c.fill()};
-  add("b1","Blood splat 1","🩸",.1,-.05,1.15,0,null,"blood1");
-  add("b2","Blood splat 2","🩸",.05,.05,1.1,0,null,"blood2");
-  add("b3","Blood streak","🩸",0,0,1.2,0,null,"blood3");
+  add("b1","Blood splat 1","🩸",.1,-.05,2.3,0,null,"blood1");
+  add("b2","Blood splat 2","🩸",.05,.05,1.9,0,null,"blood2");
+  add("b3","Blood streak","🩸",0,0,2.2,0,null,"blood3");
   add("splat","Blood splatter (random)","🩸",.1,-.05,1,"#8e0c10",(c,p)=>{const r=fxR(p.sd||1),col=p.c||"#8e0c10";c.fillStyle=col;c.strokeStyle=col;c.lineCap="round";
     for(let i=0;i<6;i++){const a=r()*T,d=r()*.12;c.beginPath();c.arc(Math.cos(a)*d,Math.sin(a)*d,.12+r()*.14,0,T);c.fill()}
     const n=8+(r()*6|0);for(let i=0;i<n;i++){const a=r()*T,l=.25+r()*.35,w=.015+r()*.03;c.lineWidth=w*2;c.beginPath();c.moveTo(Math.cos(a)*.1,Math.sin(a)*.1);c.lineTo(Math.cos(a)*l,Math.sin(a)*l);c.stroke();c.beginPath();c.arc(Math.cos(a)*(l+.02),Math.sin(a)*(l+.02),w*1.6+r()*.03,0,T);c.fill()}
@@ -1206,7 +1206,7 @@ function fpIsOn(o,v,p){return(v["fp"+p.id]||0)>.5}
 /* draw every switched-on paint. c is already clipped to the ball; R = ball radius in the units c is using */
 function fpDrawAll(c,o,v,R,time){
   const ps=o.paints;if(!ps||!ps.length)return 0;let n=0;
-  for(const p of ps){if(!fpIsOn(o,v,p))continue;const K=FPK()[p.k];if(!K||!K.d)continue;const age=time-fpT0(o,p.id,time)-(p.dl||0);if(age<0)continue;const g=fxBack(age/.14);n++;
+  for(const p of ps){if(!fpIsOn(o,v,p))continue;const K=FPK()[p.k];if(!K||!K.d)continue;const age=time-fpT0(o,p.id,time)-(p.dl||0);if(age<0)continue;const g=age>=.14?1:.55+.45*fxBack(age/.14);n++;
     c.save();c.translate(p.x*R,p.y*R);c.rotate((p.r||0)*Math.PI/180);const sc=R*(p.s||1)*Math.max(.01,g);c.scale((p.f?-1:1)*sc,sc);c.globalAlpha*=null==p.a?1:p.a;
     try{K.d(c,p,age)}catch(err){window.__fpe||(window.__fpe=1,console.warn("Paint failed:",err))}c.restore()}
   return n}
@@ -1223,7 +1223,7 @@ function paint3Update(o,m,v,time){
   const act=(o.paints||[]).filter(p=>fpIsOn(o,v,p)).map(p=>[p,time-fpT0(o,p.id,time)-(p.dl||0)]).filter(a=>a[1]>=0),
     sig=act.map(([p,a])=>[p.id,p.k,p.x,p.y,p.s,p.r,p.f,p.c,p.a,p.src,a<.2?a*60|0:"x","drip"==p.k||"tears"==p.k||"sweat"==p.k?Math.min(1.5,a)*20|0:0].join("|")).join(";")+"#"+fxS().ready;
   if(m.psig===sig||null==m.psig&&!act.length)return;m.psig=sig;
-  T.forEach(tg=>{const c=tg.c.getContext("2d"),H=tg.c.height;c.clearRect(0,0,tg.c.width,H);
+  T.forEach(tg=>{const c=tg.c.getContext("2d"),H=tg.c.height;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,tg.c.width,H);
     tg.xs.forEach(cx=>{c.save();c.translate(cx,H/2);c.beginPath();c.rect(-256,-256,512,512);c.clip();c.scale(256,256);flag(c,FL[o.f]);act.length&&fpDrawAll(c,o,v,1,time);c.restore()});tg.tex.needsUpdate=!0})}
 /* ----- keys: a paint is on or off with a hard switch ----- */
 function fpKey(o,id,on){const pr="fp"+id,e=.5/S.fps;o.keys.some(k=>pr in k.v)||(t>e&&(kAt(o,0).v[pr]=0));const k=kAt(o,t);k.v[pr]=on?1:0}
@@ -1240,7 +1240,7 @@ function fpInjure(o,L){
   const T={1:[["splat",2,.45,.7]],2:[["splat",3,.5,.8],["scratch",1,.7,.9]],3:[["splat",3,.55,.9],["b1",1,.6,.8],["bruise",1,.6,.8],["cut",1,.7,.9],["drip",1,.7,.9]],
     4:[["splat",4,.6,1],["b2",1,.7,.9],["b3",1,.7,.9],["bruise",2,.6,.9],["cut",1,.8,1],["scratch",2,.7,.9],["drip",2,.7,.9],["eye",1,.7,.9]],
     5:[["splat",5,.7,1.1],["b1",1,.8,1],["b2",1,.8,1.1],["b3",1,.8,1],["bruise",3,.7,1],["cut",2,.8,1.1],["scratch",2,.8,1],["drip",3,.8,1.1],["eye",1,.8,1],["scar",1,.8,1],["soot",1,.8,1]]}[L];
-  const made=[];T.forEach(([k,n,a,b])=>{for(let i=0;i<n;i++){const q=pos(),p=fpAdd(o,k,{x:+q[0].toFixed(2),y:+q[1].toFixed(2),s:+(a+(b-a)*r()).toFixed(2),r:Math.round(r()*360),inj:1,dl:+(r()*.12).toFixed(2)});"eye"==k&&(p.x=(r()<.5?-1:1)*.34,p.y=-.06);"drip"==k&&(p.y=-.15+r()*.3);if("scratch"==k||"scar"==k||"cut"==k||"bandage"==k)p.r=Math.round(r()*40-20);made.push(p)}});return made}
+  const made=[];T.forEach(([k,n,a,b])=>{for(let i=0;i<n;i++){const q=pos(),p=fpAdd(o,k,{x:+q[0].toFixed(2),y:+q[1].toFixed(2),s:+((a+(b-a)*r())*(FPK()[k].img?2:1)).toFixed(2),r:Math.round(r()*360),inj:1,dl:+(r()*.12).toFixed(2)});"eye"==k&&(p.x=(r()<.5?-1:1)*.34,p.y=-.06);"drip"==k&&(p.y=-.15+r()*.3);if("scratch"==k||"scar"==k||"cut"==k||"bandage"==k)p.r=Math.round(r()*40-20);made.push(p)}});return made}
 function fpHeal(o,on){const ps=(o.paints||[]).filter(p=>p.inj);ps.forEach(p=>fpKey(o,p.id,on));return ps.length}
 /* ----- the face paint pad: draw your own ----- */
 function fpPad(oid){
@@ -1277,7 +1277,7 @@ function fpPad(oid){
 /* ----- inspector UI (2D and 3D balls) ----- */
 function PAINTUI(o){
   const F=fxS(),K=FPK(),ps=o.paints||[],v=ev(o,t);F.fpSel&&!ps.some(p=>p.id==F.fpSel)&&(F.fpSel=null);const sp=ps.find(p=>p.id==F.fpSel),sl2=(k,l,a,b,s,val)=>`<label>${l} <b>${(+val).toFixed(2)}</b><input type=range data-fpv=${k} min=${a} max=${b} step=${s} value=${val}></label>`;
-  let h=`<h4>Country-Paint (face paint)</h4><p class=h>Pick a paint to put it on this ball. It appears at the playhead (a keyframe is added).</p><div class=r>${FPORDER.map(k=>`<button data-fpadd=${k} title="${esc(K[k].n)}">${K[k].e} ${esc(K[k].n)}</button>`).join("")}</div>
+  let h=`<h4>Country-Paint (face paint)</h4><div class=r><button class=pri data-fped=1>🖌️ Open face paint editor</button></div><p class=h>The editor shows a big ball: add images, then drag, resize and turn each paint. Or pick one below to add it quickly. It appears at the playhead (a keyframe is added).</p><div class=r>${FPORDER.map(k=>`<button data-fpadd=${k} title="${esc(K[k].n)}">${K[k].e} ${esc(K[k].n)}</button>`).join("")}</div>
   <div class=r><button data-fpimp=1>🖼️ Import image as paint...</button><button data-fppad=1>🎨 Make custom paint...</button></div>`;
   const my=fpMy();my.length&&(h+=`<p class=h style="margin:6px 0 2px">My paints:</p><div class=r>${my.map(m=>`<span style="display:inline-flex;gap:2px"><button data-fpmy="${esc(m.id)}">${esc(m.name)}</button><button data-fpmyd="${esc(m.id)}" title="Remove from My paints">x</button></span>`).join("")}</div>`);
   if(ps.length){h+=`<p class=h style="margin:8px 0 2px">Paints on this ball (click one to adjust it):</p>`;ps.forEach(p=>{const on=fpIsOn(o,v,p);h+=`<div class=r style="align-items:center;${p.id==F.fpSel?"outline:2px solid var(--ac,#2aa7ff);border-radius:8px;padding:2px":""}"><button data-fpsel=${p.id} style="flex:1;text-align:left">${on?"●":"○"} ${esc(fpName(p))}${p.inj?" (injury)":""}</button><button data-fptog=${p.id} title="Adds a keyframe at the playhead">${on?"Remove here":"Show here"}</button><button data-fpdel=${p.id} title="Delete this paint completely">x</button></div>`});
@@ -1293,6 +1293,7 @@ function PAINTUI(o){
   document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#insp button");if(!b)return;const d=b.dataset,o=ob();if(!o)return;
     if(null!=d.fpadd){snap();const p=fpAdd(o,d.fpadd);fxS().fpSel=p.id;ui(1);st(fpName(p)+" added - appears at "+t.toFixed(2)+"s")}
     else if(d.fpimp){pick(f=>fxReadImage(f,256,(uri,w,h,nm)=>{snap();const p=fpAdd(o,"img",{src:fxPimg(uri),s:1.4,n:nm||"Picture"});fxS().fpSel=p.id;ui(1);st("Imported "+(nm||"image")+" as a face paint")}))}
+    else if(d.fped)fpEditor(o.id);
     else if(d.fppad)fpPad(o.id);
     else if(d.fpmy){const m=fpMy().find(x=>x.id==d.fpmy);if(m){snap();const p=fpAdd(o,"img",{src:fxPimg(m.data),s:2,n:m.name});fxS().fpSel=p.id;ui(1)}}
     else if(d.fpmyd){const F=fxS();F.myfp=fpMy().filter(x=>x.id!=d.fpmyd);fpMySave();insp()}
@@ -1310,6 +1311,64 @@ function PAINTUI(o){
     const k=i.dataset&&i.dataset.fpv,c=i.dataset&&i.dataset.fpc;if(!k&&!c)return;const p=(o.paints||[]).find(q=>q.id==fxS().fpSel);if(!p)return;fpSn||(snap(),fpSn=1);
     if(c)p.c=i.value;else if("f"==k)p.f=i.checked?1:0;else{p[k]=+i.value;const lb=i.previousElementSibling;lb&&"B"==lb.tagName&&(lb.textContent=(+i.value).toFixed(2))}ui()});
   document.addEventListener("change",e=>{fpSn=0})})();
+/* ===== Face paint editor: a big countryball where you drag, resize and turn paints ===== */
+function fpDrawOne(c,p,R,age){const K=FPK()[p.k];if(!K||!K.d)return;c.save();c.translate(p.x*R,p.y*R);c.rotate((p.r||0)*Math.PI/180);const sc=R*(p.s||1);c.scale((p.f?-1:1)*sc,sc);c.globalAlpha*=null==p.a?1:p.a;try{K.d(c,p,age)}catch{}c.restore()}
+function fpEditor(oid){
+  const o0=S.objs.find(x=>x.id==oid);if(!o0)return;const old=document.getElementById("fpEd");old&&old.remove();
+  const F=fxS(),K=FPK(),W=560,R=205,CX=W/2,sk=cbShape(o0.f),O=()=>S.objs.find(x=>x.id==oid);
+  const w=document.createElement("div");w.id="fpEd";w.style.cssText="position:fixed;inset:0;background:#000c;z-index:99998;display:flex;align-items:center;justify-content:center;padding:8px";
+  w.innerHTML=`<div style="background:var(--p2,#1b2230);color:var(--tx,#fff);border-radius:14px;padding:12px;display:flex;gap:12px;flex-wrap:wrap;justify-content:center;max-width:96vw;max-height:96vh;overflow:auto"><div><canvas id=fpEc width=${W} height=${W} style="width:min(560px,90vw);border-radius:10px;background:#222b38;touch-action:none;cursor:grab"></canvas><p class=h style="margin:4px 0 0;text-align:center">Drag a paint to move it. Drag the square corner to resize, the round dot to turn. Mouse wheel resizes. Drop image files here to add them.</p></div><div id=fpEs style="width:290px;max-height:80vh;overflow:auto"></div></div>`;
+  document.body.append(w);snap();
+  const cv=w.querySelector("#fpEc"),side=w.querySelector("#fpEs");let drag=null;
+  const sel=()=>{const o=O();return o&&(o.paints||[]).find(p=>p.id==F.fpSel)},half=p=>Math.max(16,(p.s||1)*R*.5),
+    pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*W/r.height]},
+    hnd=p=>{const cx=CX+p.x*R,cy=CX+p.y*R,a=(p.r||0)*Math.PI/180,h=half(p);return{c:[cx,cy],s:[cx+Math.cos(a+Math.PI/4)*h*1.414,cy+Math.sin(a+Math.PI/4)*h*1.414],r:[cx+Math.cos(a-Math.PI/2)*(h+30),cy+Math.sin(a-Math.PI/2)*(h+30)],top:[cx+Math.cos(a-Math.PI/2)*h,cy+Math.sin(a-Math.PI/2)*h]}};
+  function draw(){const o=O();if(!o)return;const c=cv.getContext("2d");c.clearRect(0,0,W,W);c.save();c.translate(CX,CX);c.beginPath();shp2(c,sk,R);c.save();c.clip();c.save();c.scale(R,R);try{flag(c,FL[o.f])}catch{}c.restore();
+    c.fillStyle="#fff";c.strokeStyle="#111";c.lineWidth=4;[-1,1].forEach(s=>{c.beginPath();c.ellipse(s*R*.34,-R*.08,R*.13,R*.17,0,0,6.2832);c.fill();c.stroke();c.fillStyle="#111";c.beginPath();c.arc(s*R*.34,-R*.04,R*.06,0,6.2832);c.fill();c.fillStyle="#fff"});
+    (o.paints||[]).forEach(p=>fpDrawOne(c,p,R,2));c.restore();c.beginPath();shp2(c,sk,R);c.lineWidth=14;c.lineJoin="round";c.strokeStyle="#111";c.stroke();c.restore();
+    const p=sel();if(p){const h=hnd(p);c.save();c.strokeStyle="#2aa7ff";c.fillStyle="#fff";c.lineWidth=2;c.setLineDash([6,5]);c.beginPath();c.arc(h.c[0],h.c[1],half(p),0,6.2832);c.stroke();c.setLineDash([]);c.beginPath();c.moveTo(h.top[0],h.top[1]);c.lineTo(h.r[0],h.r[1]);c.stroke();c.fillRect(h.s[0]-8,h.s[1]-8,16,16);c.strokeRect(h.s[0]-8,h.s[1]-8,16,16);c.beginPath();c.arc(h.r[0],h.r[1],8,0,6.2832);c.fill();c.stroke();c.restore()}}
+  function sideUI(){const o=O();if(!o)return w.remove();const ps=o.paints||[],p=sel(),v=ev(o,t),kd=p&&K[p.k]||{},sl=(k,l,a,b,s,val)=>`<label>${l} <b>${(+val).toFixed(2)}</b><input type=range data-ek=${k} min=${a} max=${b} step=${s} value=${val}></label>`,my=fpMy();
+    side.innerHTML=`<b>Face paint editor</b> <span class=h>(${esc(o.name||"countryball")})</span>
+    <div class=r style="margin-top:6px"><button class=pri data-ed=imp>🖼️ Add images...</button><button data-ed=done>Done</button></div>
+    <div class=r><select id=fpEk style="flex:1">${FPORDER.map(k=>`<option value=${k}>${K[k].e} ${esc(K[k].n)}</option>`).join("")}</select><button data-ed=add>Add</button></div>
+    ${my.length?`<p class=h style="margin:6px 0 2px">My paints:</p><div class=r>${my.map(m=>`<button data-ed=my data-id="${esc(m.id)}">${esc(m.name)}</button>`).join("")}</div>`:""}
+    <p class=h style="margin:8px 0 2px">Paints (top of list is drawn first):</p>${ps.length?ps.map((q,i)=>`<div class=r style="align-items:center;${q.id==F.fpSel?"outline:2px solid var(--ac,#2aa7ff);border-radius:8px;padding:2px":""}"><button data-ed=sel data-id=${q.id} style="flex:1;text-align:left">${fpIsOn(o,v,q)?"●":"○"} ${esc(fpName(q))}</button><button data-ed=up data-id=${q.id} title="Draw underneath">▲</button><button data-ed=dn data-id=${q.id} title="Draw on top">▼</button><button data-ed=dup data-id=${q.id} title="Duplicate">⧉</button><button data-ed=del data-id=${q.id} title="Delete">x</button></div>`).join(""):`<p class=h>No paints yet. Add images or pick one above.</p>`}
+    ${p?`<div style="background:#0003;border-radius:8px;padding:6px;margin-top:6px"><b>${esc(fpName(p))}</b>${sl("x","Left / right",-1.2,1.2,.01,p.x)}${sl("y","Up / down",-1.2,1.2,.01,p.y)}${sl("s","Size",.1,4,.01,p.s)}${sl("r","Turn",-180,180,1,p.r||0)}${sl("a","Opacity",.1,1,.05,null==p.a?1:p.a)}<label style=margin:0><input type=checkbox data-ek=f ${p.f?"checked":""}> Mirror</label>${kd.col?`<label>Colour <input type=color data-ec=1 value="${p.c||kd.col}"></label>`:""}<div class=r><button data-ed=rnd>🎲 New random look</button></div></div>`:""}
+    <p class=h style="margin-top:8px">Paints appear at the playhead (${t.toFixed(2)}s) as a keyframe. Use Remove here / Heal in the Inspector to add auto-delete keyframes.</p>`}
+  const addFiles=files=>{[...files].filter(f=>/^image\//.test(f.type)||/\.(png|jpe?g|webp|gif|bmp|svg|avif)$/i.test(f.name)).forEach((f,i)=>fxReadImage(f,384,(uri,iw,ih,nm)=>{const o=O();if(!o)return;snap();const p=fpAdd(o,"img",{src:fxPimg(uri),s:1.6,n:nm||"Picture",x:+(i*.12).toFixed(2),y:+(i*.12).toFixed(2)});F.fpSel=p.id;sideUI();draw();ui()}))};
+  cv.onpointerdown=e=>{const o=O();if(!o)return;const[x,y]=pt(e);let p=sel(),h=p&&hnd(p);cv.setPointerCapture(e.pointerId);
+    if(p&&Math.hypot(x-h.s[0],y-h.s[1])<16){snap();drag={m:"s",p:p,d0:Math.max(8,Math.hypot(x-h.c[0],y-h.c[1])),s0:p.s||1};return}
+    if(p&&Math.hypot(x-h.r[0],y-h.r[1])<16){snap();drag={m:"r",p:p,a0:Math.atan2(y-h.c[1],x-h.c[0]),r0:p.r||0};return}
+    const ps=o.paints||[];for(let i=ps.length-1;i>=0;i--){const q=ps[i],c0=hnd(q).c;if(Math.hypot(x-c0[0],y-c0[1])<=half(q)){F.fpSel=q.id;snap();drag={m:"m",p:q,ox:x-c0[0],oy:y-c0[1]};cv.style.cursor="grabbing";sideUI();draw();return}}
+    F.fpSel=null;sideUI();draw()};
+  cv.onpointermove=e=>{if(!drag)return;const[x,y]=pt(e),p=drag.p,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+    if("m"==drag.m){p.x=+cl((x-drag.ox-CX)/R,-1.3,1.3).toFixed(3);p.y=+cl((y-drag.oy-CX)/R,-1.3,1.3).toFixed(3)}
+    else if("s"==drag.m){p.s=+cl(drag.s0*Math.hypot(x-(CX+p.x*R),y-(CX+p.y*R))/drag.d0,.1,4).toFixed(3)}
+    else{let a=drag.r0+(Math.atan2(y-(CX+p.y*R),x-(CX+p.x*R))-drag.a0)*180/Math.PI;a=((a+540)%360)-180;p.r=Math.round(a)}
+    draw();ui()};
+  const up=()=>{drag&&(drag=null,cv.style.cursor="grab",sideUI(),draw(),ui())};cv.onpointerup=up;cv.onpointercancel=up;
+  cv.onwheel=e=>{const p=sel();if(!p)return;e.preventDefault();p.s=+Math.max(.1,Math.min(4,(p.s||1)*Math.exp(-e.deltaY*.0015))).toFixed(3);draw();ui();clearTimeout(cv._wt);cv._wt=setTimeout(sideUI,150)};
+  cv.ondragover=e=>e.preventDefault();cv.ondrop=e=>{e.preventDefault();e.dataTransfer&&addFiles(e.dataTransfer.files)};
+  const close=()=>{document.removeEventListener("keydown",key);w.remove();ui(1)};
+  const key=e=>{if("Escape"==e.key)close();else if(("Delete"==e.key||"Backspace"==e.key)&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){const p=sel();if(p){snap();fpDel(O(),p.id);F.fpSel=null;sideUI();draw();ui()}}};document.addEventListener("keydown",key);
+  w.onclick=e=>{if(e.target===w)return close();const b=e.target.closest("button");if(!b)return;const d=b.dataset.ed,o=O(),id=+b.dataset.id;if(!d||!o)return;
+    if("done"==d)return close();
+    if("imp"==d){const i=document.createElement("input");i.type="file";i.accept="image/*,.svg,.avif,.gif,.bmp";i.multiple=!0;i.onchange=()=>addFiles(i.files);i.click();return}
+    if("add"==d){snap();const p=fpAdd(o,w.querySelector("#fpEk").value);F.fpSel=p.id}
+    else if("my"==d){const m=fpMy().find(x=>x.id==b.dataset.id);if(m){snap();const p=fpAdd(o,"img",{src:fxPimg(m.data),s:2,n:m.name});F.fpSel=p.id}}
+    else if("sel"==d)F.fpSel=id;
+    else if("up"==d||"dn"==d){const a=o.paints,i=a.findIndex(q=>q.id==id),j=i+("up"==d?-1:1);if(i>=0&&j>=0&&j<a.length){snap();[a[i],a[j]]=[a[j],a[i]]}}
+    else if("dup"==d){const q=(o.paints||[]).find(z=>z.id==id);if(q){snap();const p=fpAdd(o,q.k,(({id:_i,...r})=>Object.assign(r,{x:+(q.x+.1).toFixed(2),y:+(q.y+.1).toFixed(2),sd:Math.floor(1e9*Math.random())+1}))(q));F.fpSel=p.id}}
+    else if("del"==d){snap();fpDel(o,id);F.fpSel==id&&(F.fpSel=null)}
+    else if("rnd"==d){const p=sel();p&&(snap(),p.sd=Math.floor(1e9*Math.random())+1)}
+    sideUI();draw();ui()};
+  let sn=0;side.addEventListener("input",e=>{const i=e.target,p=sel();if(!p)return;sn||(snap(),sn=1);
+    if(i.dataset.ec)p.c=i.value;else if("f"==i.dataset.ek)p.f=i.checked?1:0;else if(i.dataset.ek){p[i.dataset.ek]=+i.value;const lb=i.previousElementSibling;lb&&"B"==lb.tagName&&(lb.textContent=(+i.value).toFixed(2))}draw();ui()});
+  side.addEventListener("change",()=>{sn=0});
+  F.fpSel&&(O().paints||[]).some(p=>p.id==F.fpSel)||(F.fpSel=(O().paints||[]).length?O().paints[O().paints.length-1].id:null);
+  sideUI();draw();
+  /* pictures may still be loading: redraw until they are ready */
+  let n=0;const iv=setInterval(()=>{if(!document.body.contains(w)||++n>40)return clearInterval(iv);draw()},150)}
 
 /* ===== VFX maker (turns a few simple settings into an effect) ===== */
 function fxMkDef(){return{type:"burst",n:30,size:14,speed:320,spread:360,dir:-90,grav:300,life:1.1,drag:1.5,c1:"#ffffff",c2:"#ffb020",c3:"#ff3010",shape:"circle",glow:0,spin:0,flash:1,ring:0,name:"My VFX"}}
@@ -1736,10 +1795,17 @@ $("#stg").onclick=showSettings;
 })();
 
 /* ---------- update log ---------- */
-const APP_VER="1.11.0";
+const APP_VER="1.11.2";
 /* Newest first. To add an update: copy the top block, change v / date / title, and list what changed.
    t = "new" | "better" | "fix" */
 const UPDATES=[
+  {v:"1.11.2",date:"2026-11-11",title:"Face paint editor and 3D paint fixes",items:[
+    {t:"new",x:"Face paint editor: select a countryball and press Open face paint editor in the Country-Paint section. A big ball opens where you drag paints to move them, drag the square corner (or use the mouse wheel) to resize, and drag the round dot to turn. Add images with Add images... (several at once) or drop image files onto the ball. Reorder, duplicate, delete, mirror, recolour and fade each paint."},
+    {t:"fix",x:"Blood image paints are now visible the moment you add them. Before, a new paint started at zero size and only showed after the playhead moved. The blood pictures also go on bigger by default, and injuries use them bigger too."},
+    {t:"fix",x:"Face paint and injuries now show on non-round 3D countryballs (cube, triangle and the other shaped balls). Round 3D balls and all 2D balls were already fine."},
+    {t:"fix",x:"Keyframe diamonds for equip and face paint are now green (appears) and purple (removed), as they were meant to be. A later style rule had been turning them all yellow."},
+    {t:"better",x:"Imported-image VFX start at a smaller size, and blood-image VFX are visible on their very first frame."}
+  ]},
   {v:"1.11.0",date:"2026-11-11",title:"VFX, Country-Paint (face paint) and injuries",items:[
     {t:"new",x:"VFX catalogue: a new VFX tab in the library (2D and 3D). Ready-made effects: gunshot (small), explosion, shockwave, slash, bullet hole, blood splatter, blood hit spray, three blood splats made from pictures, smoke puff, dust cloud, fire, sparks, lightning, hit star, water splash, confetti, hearts and magic sparkle. If a countryball is selected, the effect drops onto that ball."},
     {t:"new",x:"Adding a VFX adds a keyframe at the playhead, so it starts exactly where you are. In the Inspector press Auto-delete here to add a keyframe that removes it, or Play again here to fire it again. You can also set Auto-remove after N seconds, change the speed, mirror it, loop it or press New random look."},
