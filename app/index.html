@@ -1811,10 +1811,14 @@ $("#stg").onclick=showSettings;
 })();
 
 /* ---------- update log ---------- */
-const APP_VER="1.11.5";
+const APP_VER="1.11.6";
 /* Newest first. To add an update: copy the top block, change v / date / title, and list what changed.
    t = "new" | "better" | "fix" */
 const UPDATES=[
+  {v:"1.11.6",date:"2026-11-13",title:"Flag editor loading fix",items:[
+    {t:"fix",x:"Added the missing Flag Editor support files, so Create new flag and saved flags load correctly in the desktop app."},
+    {t:"fix",x:"If the Flag Editor cannot open, the app now explains what is missing instead of appearing to do nothing."}
+  ]},
   {v:"1.11.5",date:"2026-11-12",title:"Flag editor",items:[
     {t:"new",x:"Flag editor: a new button on the home screen. Create a new flag or open one of your saved flags. Flags you press Save on are kept inside the app and show up as pictures you can reopen, edit or delete."},
     {t:"new",x:"Design any flag: pick a ratio (Auto 3:2, 16:9, 9:16, 4:3, 2:1, 1:1 and more, or type your own) and a resolution up to 3000 px. Add emblems, stars, circles, crosses, crescents, crowns and shields from the catalogue, then move, scale, turn, recolour, flip and layer them. Import your own images too (button, drag-and-drop or paste)."},
@@ -3085,4 +3089,13 @@ DIRECTION RULES:
 <script src="i18n.js"></script>
 <script src="flagcursors.js"></script>
 <script src="flagmaker.js"></script>
+<script>
+/* Flag editor safety net: if Create new flag does not open the editor, say why instead of doing nothing */
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-fnew]");if(!b)return;
+ setTimeout(function(){var fm=document.getElementById("fm");if(fm&&fm.classList.contains("on"))return;if(window.__fmErr)return;
+  var why;
+  if(typeof FlagMaker==="undefined")why="flagmaker.js did not load. Make sure app/flagmaker.js is included in the build.";
+  else why="The editor ran but is not showing. #fm is "+(fm?"present, display="+getComputedStyle(fm).display:"missing")+".";
+  alert("The flag editor could not open.\n\n"+why)},300)},true);
+</script>
 </body></html>
