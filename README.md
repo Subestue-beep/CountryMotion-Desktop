@@ -168,6 +168,8 @@ Settings are saved per scene, work with undo/redo and are used by exports. On a 
 at High or lower and avoid the Blurry style at Ultra.
 
 ## What is new in 1.11.x
+**1.11.5** (flag editor) also has a **Preview** button that shows the flag on a 2D and a 3D countryball, and **Settings > Language** with English (US / UK spelling), Espanol, Francais, Deutsch, Russian, Ukrainian, Portuguese, Italiano, Polski, Turkce, Japanese, Chinese and Korean. Translations live in `app/i18n.js` (one row per phrase, easy to fix or extend). Anything without a translation stays in English.
+
 **1.11.2** adds the **Face paint editor** (big ball, drag / resize / turn paints, add several images at once or drop them on the ball), makes blood image paints visible as soon as they are added, fixes paint on non-round 3D balls, and restores the green/purple equip and paint keyframe diamonds.
 
 **1.11.0** added VFX, Country-Paint (face paint) and injuries:
