@@ -90,6 +90,16 @@ Panels move, rotate, scale and fade with the normal sliders and keyframes, and a
 videos are kept in the app like the TV's videos, so re-upload them if you move a project to another computer.
 The code lives in `app/index.html` (search for `DATA PANELS`). In 3D mode (Text tab) they are floating screens: move, turn and scale them like any 3D object.
 
+## 3D Style 2 (2D map with 3D countryballs)
+On the home screen press **Create new animation -> 3D Style 2**. It is a normal 2D project (all 2D tools, text, data panels and the map
+backgrounds work), but every countryball is drawn with the new volumetric rig seen in the reference video: a squat blob body, a flag wrapped
+around a sphere (it slides and the bars bow when the ball looks around), big oval eyes that sit on the surface and squeeze when they turn away,
+a dark underside, a soft top sheen, a thin dark outline and a soft contact shadow. Eye X / Eye Y turn the whole ball, no extra settings.
+New backgrounds for it: **Warm studio**, **Old map** and **Dark history** (the project also gets a soft vignette). Style 2 is saved in the project
+(`S.look="s2"`). Special shaped balls (cube, triangle, Reich, Kazakhstan shape) keep their normal 2D look.
+Squish: Width/Height keys (and Talk to audio) squash the ball like the video: it goes wide and flat, the sides bulge, the shadow spreads. Eyes in Style 2 get a thin pen outline, rounded corners and soft shading.
+Code: `app/index.html`, search for `3D STYLE 2` (`s2Body`, `s2Eyes`, `s2Vig`).
+
 ## Eye styles
 Select a countryball and pick **Eyes** in the side panel (2D and 3D). Besides the originals there are five more:
 **Mad**, **Pleased**, **Sad**, **Wink** (a half-closed left eye and a round right eye) and **Happy** (the "Half" eye upside down).
@@ -166,6 +176,9 @@ flat cartoon look to physically based materials with sky reflections and filmic 
 - Shadows: style (hard / soft / smooth / blurry), quality up to 4096, softness, shadow area, bias.
 Settings are saved per scene, work with undo/redo and are used by exports. On a slow graphics card keep shadow quality
 at High or lower and avoid the Blurry style at Ultra.
+
+## What is new in 1.13.0
+- **3D Style 2**: new animation type (Create new animation -> 3D Style 2), a 2D map/scene with 3D-looking countryballs. See the 3D Style 2 section above.
 
 ## What is new in 1.12.0
 - **Menu revamp**: saved animations moved to their own screen (**Open Your Animations**, right under Create new animation). The menu is grouped into Make, Learn, Community and App, and every button has an icon.
