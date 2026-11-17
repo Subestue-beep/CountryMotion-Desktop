@@ -177,6 +177,20 @@ flat cartoon look to physically based materials with sky reflections and filmic 
 Settings are saved per scene, work with undo/redo and are used by exports. On a slow graphics card keep shadow quality
 at High or lower and avoid the Blurry style at Ultra.
 
+## What is new in 1.13.6
+
+- **Parts** (3D, new *Parts* tab; code in `app/parts.js`): Brick, Cube, Plate, Cylinder, Sphere, Cone, Pyramid, Wedge, Ring. Colour each one; the **Scale** tool (key T) drags one side at a time (the opposite side stays put), **Ctrl** scales the whole thing evenly. **Group** (Ctrl+G, Ctrl+Shift+G to ungroup; Alt+click picks one part inside a group), then right click -> **Form into 1 model**. Select a model, right click -> **Edit parts**. A model can be moved, turned, scaled and keyframed like any 3D object.
+- **Plain image** (Data panels, 2D and 3D): only your picture. No frame, no caption bar, no pop / fade, no idle motion. **Remove background (auto)** clears the plain colour around the edge of the picture (strength slider; transparent PNGs are left alone; the original is kept). Code: `app/index.html`, search for `Plain image` (`dpPlain`, `dpCutBg`).
+- Width scale / Height scale sliders now go up to **10** (was 3 in 2D, 6 in 3D).
+- Fix: 2D face paint now squishes with the countryball (`fpBall2`).
+- Fix: imported custom flags now show on 3D Style 2 balls (`s2FlagCv` no longer caches a flag before its image has loaded).
+- Move / Rotate tools (G / R) with arrows in both directions and yaw, pitch and roll rings; rotation wedge from the start angle.
+- Snapping (Shift while dragging, or the Snap button) with configurable move and rotate steps and tick lines on the rings.
+- Keyframe click menu (time, transition length, before/after, easing); one keyframe per object per frame.
+- Shift+click multi-select, Shift+drag box select, undo of selection.
+- Hand pickers, keyframing catalogue items, 3D Cut tool, rotation capped to -180..180, performance work.
+New code lives in app/cm136.js.
+
 ## What is new in 1.13.0
 - **3D Style 2**: new animation type (Create new animation -> 3D Style 2), a 2D map/scene with 3D-looking countryballs. See the 3D Style 2 section above.
 
