@@ -47,6 +47,11 @@ Button click/hover sounds play on the home screen and inside the animator studio
 ends with "Click to start" (browsers only allow sound after a click). The desktop app skips that.
 The animator's camera view scales to fill its panel on big screens.
 
+## Studio loading screens
+Opening the 2D animator, the 3D animator (3D / 3D world map) or the Flag editor shows a full-screen picture of that studio
+with a "Loading Studio" bar. The code is the `sld-js` script in `app/index.html` (`StudioLoad.run(kind, work)`, kind = `2d`, `3d` or `flag`)
+and the three pictures are embedded in it as WebP, so copying just that one file still works.
+
 ## Fish Audio voices (speech bubbles / text)
 Select a speech bubble or any text object. In the side panel, under **Fish Audio voice**, paste your
 Fish Audio API key and the voice ID (the long ID of the voice, not a link), then press **Generate voice**.
@@ -176,6 +181,17 @@ flat cartoon look to physically based materials with sky reflections and filmic 
 - Shadows: style (hard / soft / smooth / blurry), quality up to 4096, softness, shadow area, bias.
 Settings are saved per scene, work with undo/redo and are used by exports. On a slow graphics card keep shadow quality
 at High or lower and avoid the Blurry style at Ultra.
+
+## What is new in 1.13.9
+
+- Flag editor now plays **Creative Flow** (`app/audio/Creative_Flow.mp3`) as background music. It follows the Menu music volume in Settings. The menu music pauses while the flag editor is open and comes back when it closes.
+- New UI sounds (embedded in `app/index.html`, used in the menus, the animator and the flag editor): soft keyboard click for button clicks, short UI-pack blip for hover.
+
+## What is new in 1.13.8
+
+- Redrawn historical flags from reference art: Soviet Union, German Empire (war ensign), Qing Dynasty, Prussia, Holy Roman Empire, Roman Empire (SPQR), Ottoman Empire. Singapore updated too.
+- All hats redrawn (2D and 3D): top hat, crown, helmet, party hat, viking helmet, beanie now have shading, gems, rivets, horns, stripes and pompoms.
+- New flags: French Empire (Napoleonic), Spanish Empire (Cross of Burgundy), Kingdom of Great Britain.
 
 ## What is new in 1.13.6
 

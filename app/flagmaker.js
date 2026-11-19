@@ -349,9 +349,14 @@ function openPreview(){if(pv)return;
  m.querySelector("#fmpfit").onchange=e=>{pv.fit=e.target.value;if(pv.m3)pvTex()};
  pv.raf=requestAnimationFrame(pvLoop);st("Preview: your flag on a 2D and a 3D countryball.")}
 
-function open(rec){try{return open0(rec)}catch(err){window.__fmErr=1;console.error(err);alert("The flag editor could not open.\n\n"+(err&&err.stack||err))}}
-function open0(rec){build();el.classList.add("on");if(rec){load(rec.json);fid=rec.id}setTimeout(render,30)}
-function close(ask){if(!el||!el.classList.contains("on"))return;if(ask&&dirty&&!confirm("Close the flag editor? Unsaved changes will be lost. (Press Cancel, then Save.)"))return;pvClose();el.classList.remove("on");refreshHome()}
+function open(rec){const go=()=>{try{return open0(rec)}catch(err){window.__fmErr=1;console.error(err);alert("The flag editor could not open.\n\n"+(err&&err.stack||err))}};/* loading screen (index.html) covers the editor while it opens */const SL=window.StudioLoad;return SL&&!(el&&el.classList.contains("on"))?SL.run("flag",go):go()}
+/* ---- background music (Creative Flow) while the flag editor is open ---- */
+let bgm=null;
+function bgmVol(){try{const v=Number(SET.hmv);return Math.max(0,Math.min(1,(isFinite(v)&&SET.hmv!=null?v:30)/100))}catch(e){return .3}}
+function bgmStart(){try{if(typeof HM!=="undefined"&&HM.musicPause)HM.musicPause();if(!bgm){bgm=new Audio("audio/Creative_Flow.mp3");bgm.loop=true;bgm.preload="auto"}bgm.volume=bgmVol();const p=bgm.play();p&&p.catch&&p.catch(()=>{})}catch(e){}}
+function bgmStop(){try{if(bgm){bgm.pause();bgm.currentTime=0}if(typeof HM!=="undefined"&&HM.musicResume)HM.musicResume()}catch(e){}}
+function open0(rec){build();el.classList.add("on");bgmStart();if(rec){load(rec.json);fid=rec.id}setTimeout(render,30)}
+function close(ask){if(!el||!el.classList.contains("on"))return;if(ask&&dirty&&!confirm("Close the flag editor? Unsaved changes will be lost. (Press Cancel, then Save.)"))return;pvClose();el.classList.remove("on");bgmStop();refreshHome()}
 
 /* ---- saved flag library (IndexedDB) ---- */
 function db(){return new Promise((res,rej)=>{const r=indexedDB.open("cm_flags",1);r.onupgradeneeded=()=>r.result.createObjectStore("f",{keyPath:"id"});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
