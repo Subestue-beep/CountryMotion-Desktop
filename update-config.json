@@ -1,0 +1,7 @@
+{
+  "githubRepo": "",
+  "feedUrl": "",
+  "checkOnStartup": true,
+  "checkEveryHours": 6,
+  "silentInstall": true
+}

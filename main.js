@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const updater = require('./updater');
 
 // Where your data lives:  <Documents>/Country Motion/{Autosave,Projects}
 const dataDir = () => path.join(app.getPath('documents'), 'Country Motion');
@@ -163,6 +164,10 @@ const writePrefs = (p) => { try { fs.mkdirSync(path.dirname(prefFile()), { recur
 ipcMain.handle('set-fullscreen', (e, on) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) w.setFullScreen(!!on); return !!on; });
 ipcMain.on('get-fullscreen', (e) => { const w = BrowserWindow.fromWebContents(e.sender); e.returnValue = !!(w && w.isFullScreen()); });
 ipcMain.on('quit', () => { app.quit(); });
+ipcMain.handle('check-updates', () => updater.checkNow({ manual: true }));
+ipcMain.handle('update-pending', () => updater.getPending());
+ipcMain.handle('install-update', () => updater.installPending());
+ipcMain.on('app-version', (e) => { e.returnValue = app.getVersion(); });
 ipcMain.handle('open-folder', () => { fs.mkdirSync(dataDir(), { recursive: true }); return shell.openPath(dataDir()); });
 
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
@@ -207,6 +212,7 @@ if (!app.requestSingleInstanceLock()) {
       ...(mac ? [{ role: 'appMenu' }] : []),
       { label: 'File', submenu: [
         { label: 'Open data folder', click: () => { fs.mkdirSync(dataDir(), { recursive: true }); shell.openPath(dataDir()); } },
+        { label: 'Check for updates…', click: () => updater.checkNow({ manual: true }) },
         { type: 'separator' }, mac ? { role: 'close' } : { role: 'quit' } ] },
       { role: 'editMenu' },
       { label: 'View', submenu: [
@@ -215,6 +221,7 @@ if (!app.requestSingleInstanceLock()) {
       { role: 'windowMenu' }
     ]));
     createWindow();
+    updater.init();
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

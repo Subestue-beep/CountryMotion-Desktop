@@ -226,3 +226,14 @@ New code lives in app/cm136.js.
 - **Injuries**: Intensity 1 (a scrape) to 5 (a beating), then **Injure here** auto-generates blood splatters, cuts, scratches, bruises and drips in one keyframe. **Heal here** adds the auto-delete keyframe.
 
 Code lives in `app/index.html` (search for `v1.11.0`). The three blood pictures are embedded in it.
+
+## Automatic updates (v1.14.0)
+The app checks for a newer version on start-up (and every 6 hours, and via File > Check for updates).
+When one is found, a red "New Update Queued !" button appears at the top of the home menu; clicking it downloads and installs the update.
+Settings are in `update-config.json`:
+- `githubRepo`: `"owner/repo"` of your PUBLIC GitHub repository. The app reads its latest Release.
+- `feedUrl`: optional own JSON address instead of GitHub (`{version, url, notes}`).
+To ship an update: raise `version` in `package.json` and `APP_VER` in `app/index.html`, commit, then push a tag
+(`git tag v1.14.1 && git push origin v1.14.1`). GitHub Actions builds the installers and publishes the Release.
+The updater downloads the installer (or a .zip that contains it), runs it silently and reopens the app.
+Code: `updater.js`, `update-core.js` (`node test-update-core.js` runs the tests).

@@ -9,6 +9,11 @@ contextBridge.exposeInMainWorld('desktop', {
   aiChat: (opts) => ipcRenderer.invoke('ai-chat', opts),
   aiModels: (opts) => ipcRenderer.invoke('ai-models', opts),
   quit: () => ipcRenderer.send('quit'),
+  checkForUpdates: () => ipcRenderer.invoke('check-updates'),
+  getPendingUpdate: () => ipcRenderer.invoke('update-pending'),
+  installUpdate: () => ipcRenderer.invoke('install-update'),
+  onUpdateAvailable: (cb) => { if (typeof cb === 'function') ipcRenderer.on('update-available', (_e, info) => cb(info)); },
+  appVersion: () => ipcRenderer.sendSync('app-version'),
   openFolder: () => ipcRenderer.invoke('open-folder'),
   setFullscreen: (on) => ipcRenderer.invoke('set-fullscreen', on),
   getFullscreen: () => ipcRenderer.sendSync('get-fullscreen')
