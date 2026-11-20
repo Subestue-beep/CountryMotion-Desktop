@@ -44,7 +44,7 @@ const PATHS={};for(const k in CAT)PATHS[k]=new Path2D(CAT[k][2]);
 const RATIOS=[["Auto (3:2)",3,2],["16:9",16,9],["9:16",9,16],["3:2",3,2],["2:3",2,3],["4:3",4,3],["3:4",3,4],["2:1",2,1],["1:2",1,2],["5:3",5,3],["1:1",1,1],["7:4",7,4]];
 const PAL=["#ffffff","#000000","#d52b1e","#ce1126","#0038a8","#002b7f","#009739","#006a4e","#fcd116","#ffb612","#ff7f00","#6a1b9a","#87ceeb","#8b4513","#808080","#c8102e"];
 
-let el,cv,cx,paint,pc,objs=[],uid=1,W=1200,H=800,bg="#ffffff",tool="select",color="#d52b1e",size=24,sel=null,drag=null,undo=[],redo=[],cat="Shapes",ftol=40,tmp=null,alpha=1,fid=null,fname="My flag",dirty=false;
+let el,cv,cx,paint,pc,objs=[],uid=1,W=1200,H=800,bg="#ffffff",tool="select",color="#d52b1e",size=24,sel=null,drag=null,undo=[],redo=[],cat="Shapes",ftol=40,tmp=null,alpha=1,fid=null,fname="My flag",dirty=false,zm=1,pnx=0,pny=0,guide=null,space=false;
 
 /* ---- custom cursors (paint / bucket / dropper take the current colour) ---- */
 const CUR=window.FM_CUR||{},CCH={};
@@ -72,7 +72,7 @@ function css(){if($("#fmcss"))return;const s=document.createElement("style");s.i
 #fm .tools{display:flex;flex-direction:column;gap:6px;padding:8px;background:#1d2026;overflow:auto}
 #fm .tools button{width:48px;height:48px;padding:0;font-size:22px;line-height:1}#fm .tools small{display:block;font-size:9px;opacity:.8}
 #fm .stage{display:flex;align-items:center;justify-content:center;overflow:hidden;background:repeating-conic-gradient(#202329 0 25%,#1a1c21 0 50%) 0 0/24px 24px;min-height:0;min-width:0;position:relative}
-#fm canvas{box-shadow:0 6px 40px #000a;touch-action:none;max-width:100%;max-height:100%}
+#fm canvas{transform-origin:50% 50%;box-shadow:0 6px 40px #000a;touch-action:none;max-width:100%;max-height:100%}
 #fm .side{background:#1d2026;padding:10px;overflow:auto;border-left:1px solid #000}
 #fm h4{margin:12px 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#9aa3b2}
 #fm .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
@@ -107,7 +107,7 @@ el.innerHTML=`<div class=top><b>🏳️ Flag editor</b><input id=fmnm value="My 
 <span id=fmc style="display:none"><input type=number id=fmw min=1 max=50 value=3> : <input type=number id=fmh min=1 max=50 value=2></span>
 <select id=fmq title="Resolution"><option value=800>800 px</option><option value=1200 selected>1200 px</option><option value=2000>2000 px</option><option value=3000>3000 px</option></select>
 <button id=fmu>↶ Undo</button><button id=fmd>↷ Redo</button><button id=fmn>New</button><button id=fml>Flags</button><button class=pri id=fms>Save</button><button id=fmsf title="Save a .flag.json file">Save file</button><button id=fmo title="Open a .flag.json file">Open file</button>
-<select id=fmef title="Export format"><option value=png>PNG</option><option value=pngt>PNG clear</option><option value=jpg>JPG</option><option value=webp>WebP</option></select><button id=fme>Export</button><button id=fmsh title="Screenshot of the flag (P)">📸 Shot</button><button id=fmpb title="See this flag on a 2D and a 3D countryball">🔍 Preview</button><button id=fmx style="margin-left:auto" title="Close (Esc)">✕ Close</button></div>
+<select id=fmef title="Export format"><option value=png>PNG</option><option value=pngt>PNG clear</option><option value=jpg>JPG</option><option value=webp>WebP</option></select><button id=fme>Export</button><button id=fmsh title="Screenshot of the flag (P)">📸 Shot</button><button id=fmpb title="See this flag on a 2D and a 3D countryball">🔍 Preview</button><span style="display:inline-flex;gap:3px;align-items:center"><button id=fmzo title="Zoom out (-)">−</button><button id=fmzv title="Reset zoom (0)" style="min-width:58px">100%</button><button id=fmzi title="Zoom in (+)">+</button></span><button id=fmx style="margin-left:auto" title="Close (Esc)">✕ Close</button></div>
 <div class=tools>${T.map(t=>`<button data-t=${t[0]} title="${t[2]}">${t[1]}<small>${t[2]}</small></button>`).join("")}</div>
 <div class=stage id=fmst><canvas id=fmcv></canvas></div>
 <div class=side>
@@ -119,7 +119,7 @@ el.innerHTML=`<div class=top><b>🏳️ Flag editor</b><input id=fmnm value="My 
 <h4>Selected</h4><div class=r id=fmsel></div>
 <h4>Emblems &amp; shapes</h4><div class=tabs id=fmtabs></div><div class=grid id=fmcat style="margin-top:6px"></div>
 <h4>Import</h4><button id=fmim style="width:100%">Import image (logo, emblem, photo)...</button><input type=file id=fmfi accept="image/*,.svg" multiple hidden><input type=file id=fmjf accept=".json" hidden>
-<p style="font-size:12px;color:#9aa3b2;line-height:1.4">Tip: Select tool - drag to move, corner dots to scale (Shift = stretch), top dot to turn. Line tool - hold Shift for 15° angles. Delete removes, Ctrl+Z undoes.</p></div>
+<p style="font-size:12px;color:#9aa3b2;line-height:1.4">Tip: Select tool - drag to move, corner dots to scale (Shift = stretch), top dot to turn. Line tool - hold Shift for 15° angles. Delete removes, Ctrl+Z undoes. Scroll wheel zooms (pan with the middle or right mouse button, or hold Space). Items snap to the centre when close - hold Alt to turn that off.</p></div>
 <div class=st id=fmstat>Ready</div>`;
 document.body.append(el);cv=$("#fmcv");cx=cv.getContext("2d");paint=document.createElement("canvas");pc=paint.getContext("2d",{willReadFrequently:true});
 $("#fmtabs").innerHTML=[...new Set(Object.values(CAT).map(c=>c[1]))].map(c=>`<button data-cat="${c}">${c}</button>`).join("");
@@ -157,9 +157,20 @@ function comp(g,ui){g.clearRect(0,0,W,H);g.fillStyle=bg;g.fillRect(0,0,W,H);g.dr
 function corners(o){const c=Math.cos(o.rot),s=Math.sin(o.rot),hw=o.w/2,hh=o.h/2;return[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([x,y])=>[o.x+x*c-y*s,o.y+x*s+y*c])}
 const hs=()=>9*W/cv.getBoundingClientRect().width;
 function handles(o){if(o.t=="line")return[[o.x,o.y,"p1"],[o.x2,o.y2,"p2"]];const c=corners(o),m=[(c[0][0]+c[1][0])/2,(c[0][1]+c[1][1])/2],u=[Math.sin(o.rot),-Math.cos(o.rot)],d=hs()*3;return[...c.map((p,i)=>[p[0],p[1],"s"+i]),[m[0]+u[0]*d,m[1]+u[1]*d,"rot"]]}
-function render(){comp(cx);const o=sel;if(o&&tool=="select"){const h=hs();cx.save();cx.strokeStyle="#3b82f6";cx.lineWidth=h/4;cx.setLineDash([h,h/2]);if(o.t!="line"){const c=corners(o);cx.beginPath();c.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();cx.stroke()}cx.setLineDash([]);handles(o).forEach(p=>{cx.fillStyle=p[2]=="rot"?"#22c55e":"#fff";cx.beginPath();cx.arc(p[0],p[1],h/1.6,0,7);cx.fill();cx.stroke()});cx.restore()}}
+function render(){comp(cx);if(guide&&drag&&drag.m=="move"){cx.save();cx.strokeStyle="#f0abfc";cx.lineWidth=hs()/5;cx.setLineDash([hs(),hs()/2]);cx.beginPath();if(guide.v){cx.moveTo(W/2,0);cx.lineTo(W/2,H)}if(guide.h){cx.moveTo(0,H/2);cx.lineTo(W,H/2)}cx.stroke();cx.restore()}const o=sel;if(o&&tool=="select"){const h=hs();cx.save();cx.strokeStyle="#3b82f6";cx.lineWidth=h/4;cx.setLineDash([h,h/2]);if(o.t!="line"){const c=corners(o);cx.beginPath();c.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();cx.stroke()}cx.setLineDash([]);handles(o).forEach(p=>{cx.fillStyle=p[2]=="rot"?"#22c55e":"#fff";cx.beginPath();cx.arc(p[0],p[1],h/1.6,0,7);cx.fill();cx.stroke()});cx.restore()}}
 function selUI(){const d=$("#fmsel");if(!d)return;if(!sel){d.innerHTML="<small style='color:#9aa3b2'>Nothing selected</small>";return}
-d.innerHTML=["Front","Back","Duplicate","Flip ↔","Flip ↕","Delete"].map(n=>`<button data-sa="${n}">${n}</button>`).join("")}
+d.innerHTML=["Front","Forward ↑","Backward ↓","Back","Duplicate","Flip ↔","Flip ↕","Delete"].map(n=>`<button data-sa="${n}">${n}</button>`).join("")}
+
+/* zoom / pan / snap */
+function applyZ(){if(zm<=1.001){zm=1;pnx=pny=0}else{const r=$("#fmst").getBoundingClientRect(),w=cv.offsetWidth*zm,h=cv.offsetHeight*zm,mx=Math.max(0,(w-r.width)/2+60),my=Math.max(0,(h-r.height)/2+60);pnx=Math.max(-mx,Math.min(mx,pnx));pny=Math.max(-my,Math.min(my,pny))}
+ cv.style.transform=zm==1&&!pnx&&!pny?"":`translate(${pnx}px,${pny}px) scale(${zm})`;const b=$("#fmzv");if(b)b.textContent=Math.round(zm*100)+"%";render()}
+function zoomAt(f,cx0,cy0){const nz=Math.max(1,Math.min(16,zm*f));if(nz==zm)return;const r=$("#fmst").getBoundingClientRect(),ox=r.left+r.width/2,oy=r.top+r.height/2;
+ if(cx0==null){cx0=ox;cy0=oy}const k=nz/zm;pnx=(cx0-ox)-(cx0-ox-pnx)*k;pny=(cy0-oy)-(cy0-oy-pny)*k;zm=nz;applyZ()}
+/* snap distance = 10 screen pixels, so in canvas units it shrinks when you zoom in and grows when you zoom out */
+const snapD=()=>10*W/cv.getBoundingClientRect().width;
+function snapCenter(o,off){guide=null;if(off)return;const d=snapD(),mx=o.t=="line"?(o.x+o.x2)/2:o.x,my=o.t=="line"?(o.y+o.y2)/2:o.y;let dx=0,dy=0;
+ if(Math.abs(mx-W/2)<=d){dx=W/2-mx;(guide=guide||{}).v=1}if(Math.abs(my-H/2)<=d){dy=H/2-my;(guide=guide||{}).h=1}
+ if(dx||dy){o.x+=dx;o.y+=dy;if(o.t=="line"){o.x2+=dx;o.y2+=dy}}}
 
 /* hit testing */
 function hit(o,p){if(o.t=="line"){const dx=o.x2-o.x,dy=o.y2-o.y,l=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((p.x-o.x)*dx+(p.y-o.y)*dy)/l));return Math.hypot(p.x-o.x-t*dx,p.y-o.y-t*dy)<=Math.max(o.w/2,hs())}
@@ -192,7 +203,7 @@ function addShape(k){add({t:"s",k,x:W/2,y:H/2,w:Math.min(W,H)*.35,h:Math.min(W,H
 function addImg(f){const u=URL.createObjectURL(f),im=new Image;im.onload=()=>{const a=im.naturalWidth/im.naturalHeight||1,w=Math.min(W,H*a)*.5;add({t:"img",im,src:null,x:W/2,y:H/2,w,h:w/a,rot:0,fx:1,fy:1,op:1,url:u});st("Image added. Drag, scale or turn it.")};im.onerror=()=>st("Could not load that image.");im.src=u}
 
 /* pointer handling */
-function down(e){if(e.button>0)return;cv.setPointerCapture(e.pointerId);const p=pos(e);
+function down(e){if(e.button==1||e.button==2||(e.button==0&&space)){e.preventDefault();cv.setPointerCapture(e.pointerId);drag={m:"pan",x:e.clientX,y:e.clientY,px:pnx,py:pny};return}if(e.button>0)return;cv.setPointerCapture(e.pointerId);const p=pos(e);
  if(tool=="select"){let m=null;if(sel){const h=hs()*1.3;for(const q of handles(sel))if(Math.hypot(q[0]-p.x,q[1]-p.y)<=h){m=q[2];break}}
   if(m){snap();drag={m,o:sel,p0:p,s:{...sel}};return}
   const o=[...objs].reverse().find(o=>hit(o,p));sel=o||null;selUI();if(o){snap();drag={m:"move",o,p0:p,s:{...o}};if(o.op!=null)$("#fmop").value=Math.round(o.op*100)}render();return}
@@ -200,10 +211,10 @@ function down(e){if(e.button>0)return;cv.setPointerCapture(e.pointerId);const p=
  if(tool=="bucket"){snap();bucket(p);render();return}
  if(tool=="brush"||tool=="eraser"){snap();drag={m:"paint",last:p};dot(p);render();return}
  if(tool=="line"){drag={m:"line",p0:p}}}
-function move(e){if(!drag)return;const p=pos(e),d=drag,o=d.o;
+function move(e){if(!drag)return;if(drag.m=="pan"){pnx=drag.px+e.clientX-drag.x;pny=drag.py+e.clientY-drag.y;applyZ();return}const p=pos(e),d=drag,o=d.o;
  if(d.m=="paint"){stroke(d.last,p);d.last=p}
  else if(d.m=="line"){const q=snapA(d.p0,p,e.shiftKey);tmp={t:"line",x:d.p0.x,y:d.p0.y,x2:q.x,y2:q.y,w:size,fill:color,op:alpha}}
- else if(d.m=="move"){const dx=p.x-d.p0.x,dy=p.y-d.p0.y;o.x=d.s.x+dx;o.y=d.s.y+dy;if(o.t=="line"){o.x2=d.s.x2+dx;o.y2=d.s.y2+dy}}
+ else if(d.m=="move"){const dx=p.x-d.p0.x,dy=p.y-d.p0.y;o.x=d.s.x+dx;o.y=d.s.y+dy;if(o.t=="line"){o.x2=d.s.x2+dx;o.y2=d.s.y2+dy}snapCenter(o,e.altKey)}
  else if(d.m=="p1"){o.x=p.x;o.y=p.y;if(e.shiftKey){const q=snapA({x:o.x2,y:o.y2},p,1);o.x=q.x;o.y=q.y}}
  else if(d.m=="p2"){const q=snapA({x:o.x,y:o.y},p,e.shiftKey);o.x2=q.x;o.y2=q.y}
  else if(d.m=="rot"){o.rot=Math.atan2(p.y-o.y,p.x-o.x)+Math.PI/2;if(e.shiftKey)o.rot=Math.round(o.rot/(Math.PI/12))*Math.PI/12}
@@ -212,11 +223,12 @@ function move(e){if(!drag)return;const p=pos(e),d=drag,o=d.o;
  render()}
 function up(){if(!drag)return;if(drag.m=="line"&&tmp){const o=tmp;tmp=null;if(Math.hypot(o.x2-o.x,o.y2-o.y)>3){snap();o.id=uid++;objs.push(o);sel=o;selUI()}}
  else if(drag.m=="line"){}
- drag=null;render()}
+ drag=null;guide=null;render()}
 
 function setCol(c){color=c;$("#fmcol").value=c;$("#fmhex").textContent=c;updCursor();if(sel&&sel.t!="img"){sel.fill=c;render()}}
 function act(n){const o=sel;if(!o)return;snap();const i=objs.indexOf(o);
- if(n=="Front"){objs.splice(i,1);objs.push(o)}else if(n=="Back"){objs.splice(i,1);objs.unshift(o)}
+ if(n=="Forward ↑"){if(i<objs.length-1){objs.splice(i,1);objs.splice(i+1,0,o)}}else if(n=="Backward ↓"){if(i>0){objs.splice(i,1);objs.splice(i-1,0,o)}}
+ else if(n=="Front"){objs.splice(i,1);objs.push(o)}else if(n=="Back"){objs.splice(i,1);objs.unshift(o)}
  else if(n=="Duplicate"){const c={...o,id:uid++,x:o.x+W*.03,y:o.y+W*.03};if(o.t=="line"){c.x2+=W*.03;c.y2+=W*.03}objs.push(c);sel=c}
  else if(n=="Flip ↔")o.fx*=-1;else if(n=="Flip ↕")o.fy*=-1;else if(n=="Delete"){objs.splice(i,1);sel=null}
  selUI();render()}
@@ -245,10 +257,11 @@ function ratioChange(){const v=$("#fmr").value;$("#fmc").style.display=v=="c"?"i
 
 function bind(){
  el.addEventListener("keydown",e=>e.stopPropagation());el.addEventListener("keyup",e=>e.stopPropagation());
+ $("#fmst").addEventListener("wheel",e=>{e.preventDefault();zoomAt(e.deltaY<0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});cv.addEventListener("contextmenu",e=>e.preventDefault());
  cv.addEventListener("pointerdown",down);cv.addEventListener("pointermove",move);cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
  el.addEventListener("click",e=>{const b=e.target.closest("button,i");if(!b)return;const d=b.dataset;
   if(d.t)return setTool(d.t);if(d.cat){cat=d.cat;return drawCat()}if(d.k)return addShape(d.k);if(d.c)return setCol(d.c);if(d.sa)return act(d.sa);
-  if(b.id=="fmu")doUndo();else if(b.id=="fmd")doRedo();else if(b.id=="fme")exportImg();else if(b.id=="fms")saveLib();else if(b.id=="fmsf")saveFile();else if(b.id=="fmsh")shot();else if(b.id=="fmpb")openPreview();else if(b.id=="fml")pickFlag(r=>{if(!dirty||confirm("Open another flag? Unsaved changes will be lost.")){load(r.json);fid=r.id}},"Open a saved flag");
+  if(b.id=="fmzi")zoomAt(1.25);else if(b.id=="fmzo")zoomAt(1/1.25);else if(b.id=="fmzv"){zm=1;pnx=pny=0;applyZ()}else if(b.id=="fmu")doUndo();else if(b.id=="fmd")doRedo();else if(b.id=="fme")exportImg();else if(b.id=="fms")saveLib();else if(b.id=="fmsf")saveFile();else if(b.id=="fmsh")shot();else if(b.id=="fmpb")openPreview();else if(b.id=="fml")pickFlag(r=>{if(!dirty||confirm("Open another flag? Unsaved changes will be lost.")){load(r.json);fid=r.id}},"Open a saved flag");
   else if(b.id=="fmn"){if(!dirty||confirm("Start a new flag? Unsaved work will be lost.")){const v=$("#fmr").value;reset(...(v=="c"?[+$("#fmw").value||3,+$("#fmh").value||2]:[RATIOS[v][1],RATIOS[v][2]]))}}
   else if(b.id=="fmo")$("#fmjf").click();else if(b.id=="fmim")$("#fmfi").click();else if(b.id=="fmx")close(1)});
  $("#fmr").onchange=ratioChange;$("#fmq").onchange=ratioChange;$("#fmw").onchange=$("#fmh").onchange=ratioChange;
@@ -262,11 +275,11 @@ function bind(){
  cv.addEventListener("dragover",e=>e.preventDefault());cv.addEventListener("drop",e=>{e.preventDefault();[...e.dataTransfer.files].filter(f=>f.type.startsWith("image/")).forEach(addImg)});
  addEventListener("paste",e=>{if(!el.classList.contains("on"))return;[...(e.clipboardData||{}).files||[]].filter(f=>f.type.startsWith("image/")).forEach(addImg)});
  addEventListener("keydown",e=>{if(e.key=="Escape"&&el.classList.contains("on")){if($("#fmpvm")){e.stopPropagation();e.preventDefault();pvClose();return}if(!$("#fmpk")){e.stopPropagation();e.preventDefault();close(1)}}},true);
- addEventListener("keydown",e=>{if(!el.classList.contains("on")||$("#fmpvm")||/INPUT|SELECT/.test((e.target||{}).tagName||""))return;const k=e.key.toLowerCase();
+ addEventListener("keydown",e=>{if(!el.classList.contains("on")||$("#fmpvm")||/INPUT|SELECT/.test((e.target||{}).tagName||""))return;const k=e.key.toLowerCase();if(k==" "){space=true;e.preventDefault();return}if(k=="+"||k=="="){zoomAt(1.25);return}if(k=="-"){zoomAt(1/1.25);return}if(k=="0"&&!e.ctrlKey){zm=1;pnx=pny=0;applyZ();return}
   if((e.ctrlKey||e.metaKey)&&k=="z"){e.preventDefault();e.shiftKey?doRedo():doUndo()}else if((e.ctrlKey||e.metaKey)&&k=="y"){e.preventDefault();doRedo()}
   else if(k=="delete"||k=="backspace")act("Delete");
   else if(!e.ctrlKey&&!e.metaKey){const m={v:"select",b:"brush",e:"eraser",g:"bucket",i:"pick",l:"line"}[k];if(m)setTool(m);else if(k=="p")shot()}},true);
- addEventListener("resize",render)}
+ addEventListener("keyup",e=>{if(e.key==" ")space=false},true);addEventListener("resize",applyZ)}
 
 /* ---- preview: the flag on a 2D and a 3D countryball ---- */
 let pv=null;

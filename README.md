@@ -237,3 +237,16 @@ To ship an update: raise `version` in `package.json` and `APP_VER` in `app/index
 (`git tag v1.14.1 && git push origin v1.14.1`). GitHub Actions builds the installers and publishes the Release.
 The updater downloads the installer (or a .zip that contains it), runs it silently and reopens the app.
 Code: `updater.js`, `update-core.js` (`node test-update-core.js` runs the tests).
+
+## v1.14.1
+- Video editor: a new full editor on the main menu (see "Video editor" below).
+- Flag editor: zoom/pan, move one layer forward/backward, snap-to-centre (distance shrinks as you zoom in).
+- 2D countryballs: movable, keyframable hands; a second held item in the other hand with its own equip keyframe.
+
+## Video editor (v1.14.1)
+Main menu > Make > **Video editor**. Create a new video or open a saved one.
+- Only videos named `Name.CountryMotion.mp4` (or .webm) can be added. Videos you export from the animation editor are added to the editor's **Animations** tab automatically.
+- Tracks: Video, 2 Overlay tracks (videos and photos, including custom flags from the Flag editor), Text, Audio, Voice.
+- Text to speech uses your Fish Audio API key and voice ID (same settings as the animation editor).
+- Export writes `Name.CountryMotion.mp4` (needs a Chromium with WebCodecs, which the desktop app has).
+- Keys: Space play, S split, Del delete, Ctrl+Z / Ctrl+Y undo / redo, Ctrl+S save, Ctrl+D duplicate, arrows step a frame, Home/End.
