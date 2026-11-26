@@ -98,13 +98,13 @@ async function aiCall(o) {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: String(o.system || '') }] },
-            contents: [{ role: 'user', parts: [{ text: String(o.prompt || '') }] }],
+            contents: [{ role: 'user', parts: [{ text: String(o.prompt || '') }].concat(o.image ? [{ inlineData: { mimeType: 'image/jpeg', data: String(o.image) } }] : []) }],
             generationConfig: { responseMimeType: 'application/json', temperature: o.temperature ?? 0.8, maxOutputTokens: maxOut }
           })
         });
       } else {
         const b = { model, temperature: o.temperature ?? 0.8, max_tokens: maxOut,
-          messages: [{ role: 'system', content: String(o.system || '') }, { role: 'user', content: String(o.prompt || '') }] };
+          messages: [{ role: 'system', content: String(o.system || '') }, { role: 'user', content: o.image ? [{ type: 'text', text: String(o.prompt || '') }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + o.image } }] : String(o.prompt || '') }] };
         if (/gpt-oss/i.test(model)) b.reasoning_effort = 'low';
         if (attempt === 0) b.response_format = { type: 'json_object' };
         res = await aiFetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -121,7 +121,7 @@ async function aiCall(o) {
       // Groq: "Request too large ... tokens per minute" (HTTP 413, sometimes 429): ask for a shorter answer and retry
       if ((res.status === 413 || res.status === 429) && attempt < 4 && /too large|requested/i.test(body) && maxOut > 2000) { maxOut = Math.max(2000, Math.floor(maxOut * 0.6)); continue; }
       // The saved model was retired (404 / decommissioned): switch to a live one from the provider's own list, once.
-      if (!switched && (res.status === 404 || /decommission|no longer available|deprecated|not found/i.test(body))) {
+      if (!switched && !o.image && (res.status === 404 || /decommission|no longer available|deprecated|not found/i.test(body))) {
         const alt = await pickLiveModel(provider, key, model); if (alt) { switched = true; model = alt; res = null; continue; }
       }
       return { ok: false, error: aiErr(provider, res, body) + (switched ? '' : '') };

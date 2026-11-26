@@ -574,7 +574,7 @@ drag3 = function (e) {
 };
 
 /* ---------- pointer handling: selection, boxes, 2D handles, cut ---------- */
-const DRAWN = ["ball", "text", "tv", "ui", "vfx"];
+const DRAWN = ["rig", "ball", "text", "tv", "ui", "vfx"];
 function b2(o, v) {
   let hw = 76, hh = 76, oy = 0;
   if (o.type === "ball") { const k = cbShape(o.f); if (k) { hw = SB[k].hw + 5; hh = ((SB[k].bot || 70) + 10 - SB[k].top) / 2; oy = (SB[k].top + (SB[k].bot || 70)) / 2; } oy += sqOff(o, v); }

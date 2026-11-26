@@ -238,6 +238,9 @@ To ship an update: raise `version` in `package.json` and `APP_VER` in `app/index
 The updater downloads the installer (or a .zip that contains it), runs it silently and reopens the app.
 Code: `updater.js`, `update-core.js` (`node test-update-core.js` runs the tests).
 
+## v1.15.0
+- Draw & Rig Studio (2D): import, background removal, drawing, manual rigging and AI auto rig.
+
 ## v1.14.1
 - Video editor: a new full editor on the main menu (see "Video editor" below).
 - Flag editor: zoom/pan, move one layer forward/backward, snap-to-centre (distance shrinks as you zoom in).
@@ -250,3 +253,6 @@ Main menu > Make > **Video editor**. Create a new video or open a saved one.
 - Text to speech uses your Fish Audio API key and voice ID (same settings as the animation editor).
 - Export writes `Name.CountryMotion.mp4` (needs a Chromium with WebCodecs, which the desktop app has).
 - Keys: Space play, S split, Del delete, Ctrl+Z / Ctrl+Y undo / redo, Ctrl+S save, Ctrl+D duplicate, arrows step a frame, Home/End.
+
+## Draw & Rig Studio (2D)
+Open a 2D project and press **Draw & Rig Studio** in the left panel. Import pictures, remove plain backgrounds, draw, add bones (body first, then limbs), test the pose, then animate with the bone sliders. **AI auto rig** can place the bones for you with a Gemini or Groq key (the picture is sent to that service). Code: `app/drawrig.js`.
