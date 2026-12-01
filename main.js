@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, session, systemPreferences } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const updater = require('./updater');
@@ -220,6 +220,11 @@ if (!app.requestSingleInstanceLock()) {
         { type: 'separator' }, { role: 'toggleDevTools' } ] },
       { role: 'windowMenu' }
     ]));
+    // Microphone for the Animation editor's Voice over. Only our own local page may ask; everything the app already used stays allowed.
+    const ownPage = (wc, url) => { try { return /^file:/i.test(url || (wc && wc.getURL && wc.getURL()) || ''); } catch { return false; } };
+    session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => cb(ownPage(wc, details && details.requestingUrl)));
+    session.defaultSession.setPermissionCheckHandler((wc, permission, origin) => ownPage(wc, origin));
+    if (mac && systemPreferences.askForMediaAccess) { try { systemPreferences.askForMediaAccess('microphone').catch(() => {}); } catch {} }
     createWindow();
     updater.init();
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });

@@ -238,6 +238,10 @@ To ship an update: raise `version` in `package.json` and `APP_VER` in `app/index
 The updater downloads the installer (or a .zip that contains it), runs it silently and reopens the app.
 Code: `updater.js`, `update-core.js` (`node test-update-core.js` runs the tests).
 
+## v1.15.5
+- Animation editor, Audio tab: **Voice over**. Move the playhead, press Record voice over and talk while the animation plays; the take becomes an audio clip at that spot. Has a 3-2-1 countdown, mic level bar, microphone picker, headphones mode and a Fix mic delay slider.
+- Audio clips: **Sound effects** (bass boost, mids, treble, high-pass, low-pass, pan, echo, reverb, distortion) with one-click presets. Included in video export.
+
 ## v1.15.0
 - Draw & Rig Studio (2D): import, background removal, drawing, manual rigging and AI auto rig.
 

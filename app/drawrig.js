@@ -31,77 +31,64 @@ function boneMatrices(bones, ang) {
   bones.forEach(b => get(b, new Set()));
   return bones.map(b => done.get(b.id));
 }
-/* im's top-left corner sits at (ox, oy) in studio coordinates */
+/* Every pixel belongs to ONE bone, so an arm touching the body cannot drag the body with it.
+   im's top-left corner sits at (ox, oy) in studio coordinates. */
 function buildSkin(im, ox, oy, bones) {
-  const w = im.width, h = im.height, cell = Math.max(10, Math.ceil(Math.max(w, h) / 36)), cols = Math.ceil(w / cell), rows = Math.ceil(h / cell), W = cols + 1;
-  const tmp = document.createElement("canvas"); tmp.width = w; tmp.height = h;
-  const g = tmp.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0);
-  const px_ = g.getImageData(0, 0, w, h).data, cells = [], used = new Map(), links = [];
-  const vert = (i, j) => {
-    const k = j * W + i; let v = used.get(k);
-    if (v === undefined) { v = links.length; used.set(k, v); links.push({ x: ox + Math.min(w, i * cell), y: oy + Math.min(h, j * cell), n: new Set(), d: [] }); }
-    return v;
-  };
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    let full = false;
-    for (let y = j * cell; !full && y < Math.min(h, (j + 1) * cell); y++) for (let x = i * cell; x < Math.min(w, (i + 1) * cell); x++) if (px_[(y * w + x) * 4 + 3] > 8) { full = true; break; }
-    if (!full) continue;
-    const q = [vert(i, j), vert(i + 1, j), vert(i + 1, j + 1), vert(i, j + 1)];
-    q.forEach(a => q.forEach(b => a !== b && links[a].n.add(b)));
-    cells.push(q);
-  }
-  /* distance to each bone measured through the picture, so one arm does not drag the other side along */
-  bones.forEach((b, bi) => {
-    const dist = links.map(v => { const d = segDist(v.x, v.y, b); return d < cell * 1.2 ? d : Infinity; });
-    if (links.length && !dist.some(isFinite)) { let best = 0; links.forEach((v, i) => { if (segDist(v.x, v.y, b) < segDist(links[best].x, links[best].y, b)) best = i; }); dist[best] = segDist(links[best].x, links[best].y, b); }
-    const open_ = new Set(dist.map((d, i) => isFinite(d) ? i : -1).filter(i => i >= 0));
-    while (open_.size) {
-      let a = -1; for (const i of open_) if (a < 0 || dist[i] < dist[a]) a = i;
-      open_.delete(a);
-      for (const n of links[a].n) { const d = dist[a] + Math.hypot(links[a].x - links[n].x, links[a].y - links[n].y); if (d < dist[n]) { dist[n] = d; open_.add(n); } }
-    }
-    links.forEach((v, i) => v.d[bi] = dist[i]);
-  });
-  /* half-thickness of the picture around each bone, so a wide body keeps its own pixels */
-  const solid = (x, y) => { const i = Math.round(x - ox), j = Math.round(y - oy); return i >= 0 && j >= 0 && i < w && j < h && px_[(j * w + i) * 4 + 3] > 8; };
-  const thick = bones.map(b => {
-    const dx = b.x2 - b.x1, dy = b.y2 - b.y1, l = Math.hypot(dx, dy) || 1, list_ = [];
-    for (let u = .25; u < .95; u += .1) {
+  const w = im.width, h = im.height, mkc = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  const src = mkc(), g = src.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0);
+  const data = g.getImageData(0, 0, w, h).data;
+  const solid = (x, y) => { const i = Math.round(x - ox), j = Math.round(y - oy); return i >= 0 && j >= 0 && i < w && j < h && data[(j * w + i) * 4 + 3] > 8; };
+  /* width of each bone: set by the user, or measured to the nearest outline */
+  const width = bones.map(b => {
+    if (b.r) return b.r;
+    const dx = b.x2 - b.x1, dy = b.y2 - b.y1, l = Math.hypot(dx, dy) || 1, found = [];
+    for (let u = .3; u < .95; u += .1) {
       const reach = sign => { let n = 0; while (n < 400 && solid(b.x1 + dx * u - sign * dy / l * n, b.y1 + dy * u + sign * dx / l * n)) n += 2; return n; };
-      list_.push(Math.min(reach(1), reach(-1)));
+      found.push(Math.min(reach(1), reach(-1)));
     }
-    return list_.sort((a, c) => a - c)[list_.length >> 1];
+    return Math.max(6, found.sort((p, q) => p - q)[found.length >> 1]);
   });
-  for (const v of links) {
-    /* a loose piece no bone can reach follows the closest bone */
-    const loose = !v.d.some(isFinite);
-    const top = v.d.map((d, i) => [Math.pow(Math.max(0, (loose ? segDist(v.x, v.y, bones[i]) : d) - thick[i]) + cell * .6, -4), i]).sort((a, b) => b[0] - a[0]).slice(0, 3);
-    const sum = top.reduce((t, a) => t + a[0], 0);
-    v.w = top.map(a => [a[1], a[0] / sum]);
+  const root = Math.max(0, bones.findIndex(b => !b.parent));
+  const owner = new Int16Array(w * h).fill(-1);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!data[(j * w + i) * 4 + 3]) continue;
+    let limb = -1, in_ = 1.07, near = root, gap = Infinity;
+    for (let k = 0; k < bones.length; k++) {
+      const d = segDist(ox + i, oy + j, bones[k]);
+      if (k !== root && d / width[k] <= in_) { in_ = d / width[k]; limb = k; }       /* inside a limb: the limb wins over the body */
+      const out = Math.max(0, d - width[k]) + d * .001; if (out < gap) { gap = out; near = k; }
+    }
+    owner[j * w + i] = limb >= 0 ? limb : near;
   }
-  /* later bones are drawn on top */
-  const rank = q => Math.max(...q.map(i => links[i].w[0][0]));
-  cells.sort((a, b) => rank(a) - rank(b));
-  return { im: im, ox: ox, oy: oy, cells: cells, v: links, bones: bones };
+  const own = bones.map((_, k) => {
+    const c = mkc(), cg = c.getContext("2d"), out = cg.createImageData(w, h);
+    for (let n = 0; n < w * h; n++) if (owner[n] === k) for (let q = 0; q < 4; q++) out.data[n * 4 + q] = data[n * 4 + q];
+    cg.putImageData(out, 0, 0); return c;
+  });
+  /* the parent keeps a round patch under each child's joint, which hides the gap when it turns */
+  const layer = own.map(c => { const d = mkc(); d.getContext("2d").drawImage(c, 0, 0); return d; });
+  bones.forEach((b, k) => {
+    const up = bones.findIndex(a => a.id === b.parent); if (up < 0 || b.back) return;
+    const c = layer[up].getContext("2d"); c.save(); c.beginPath(); c.arc(b.x1 - ox, b.y1 - oy, width[k] * .9, 0, 7); c.clip(); c.globalCompositeOperation = "destination-over"; c.drawImage(own[k], 0, 0); c.restore();
+  });
+  /* draw order: parents first; a bone marked "behind" goes under everything */
+  const depth = b => { let n = 0; const seen = new Set(); for (let p = b; p && p.parent && !seen.has(p.id); p = bones.find(a => a.id === p.parent)) { seen.add(p.id); n++; } return n; };
+  const order = bones.map((_, k) => k).sort((p, q) => (bones[q].back ? 1 : 0) - (bones[p].back ? 1 : 0) || depth(bones[p]) - depth(bones[q]));
+  return { im: src, ox: ox, oy: oy, own: own, layer: layer, order: order, width: width, bones: bones };
 }
 function drawSkin(c, sk, ang) {
   if (!sk.bones.some(b => Math.abs(ang(b) || 0) > .01)) return c.drawImage(sk.im, sk.ox, sk.oy);
   const m = boneMatrices(sk.bones, ang);
-  const pos = sk.v.map(v => v.w.reduce((t, a) => { const q = m[a[0]]; t[0] += a[1] * (q.a * v.x + q.c * v.y + q.e); t[1] += a[1] * (q.b * v.x + q.d * v.y + q.f); return t; }, [0, 0]));
-  const tri = (i, j, k) => {
-    const S0 = sk.v[i], S1 = sk.v[j], S2 = sk.v[k], a = pos[i], b = pos[j], d = pos[k];
-    const ux = S1.x - S0.x, uy = S1.y - S0.y, vx = S2.x - S0.x, vy = S2.y - S0.y, det = ux * vy - vx * uy;
-    if (!det) return;
-    const A_ = ((b[0] - a[0]) * vy - (d[0] - a[0]) * uy) / det, B = ((b[1] - a[1]) * vy - (d[1] - a[1]) * uy) / det;
-    const C = ((d[0] - a[0]) * ux - (b[0] - a[0]) * vx) / det, E = ((d[1] - a[1]) * ux - (b[1] - a[1]) * vx) / det;
-    const mx = (a[0] + b[0] + d[0]) / 3, my = (a[1] + b[1] + d[1]) / 3;
-    c.save(); c.beginPath();
-    [a, b, d].forEach((p, n) => { const l = Math.hypot(p[0] - mx, p[1] - my) || 1, x = p[0] + (p[0] - mx) / l * .9, y = p[1] + (p[1] - my) / l * .9; n ? c.lineTo(x, y) : c.moveTo(x, y); });
-    c.clip();
-    c.transform(A_, B, C, E, a[0] - A_ * S0.x - C * S0.y, a[1] - B * S0.x - E * S0.y);
-    c.drawImage(sk.im, sk.ox, sk.oy); c.restore();
-  };
-  for (const q of sk.cells) { tri(q[0], q[1], q[2]); tri(q[0], q[2], q[3]); }
+  for (const k of sk.order) { const q = m[k]; c.save(); c.transform(q.a, q.b, q.c, q.d, q.e, q.f); c.drawImage(sk.layer[k], sk.ox, sk.oy); c.restore(); }
+}
+/* coloured overlay showing which pixels each bone will move */
+const COLORS = ["#7f7f7f", "#ff2d55", "#00b341", "#1e6fff", "#ff9500", "#b042ff", "#00b8c4", "#d4b000"];
+function tint(c, sk) {
+  sk.own.forEach((layer, k) => {
+    const t = document.createElement("canvas"); t.width = layer.width; t.height = layer.height;
+    const g = t.getContext("2d"); g.drawImage(layer, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = COLORS[k % COLORS.length]; g.fillRect(0, 0, t.width, t.height);
+    c.save(); c.globalAlpha = .65; c.drawImage(t, sk.ox, sk.oy); c.restore();
+  });
 }
 const SKINS = new WeakMap();
 
@@ -390,11 +377,17 @@ function paint() {
     cx.save(); if (posing) chain(cx, parts, a, p => p.test);
     cx.strokeStyle = "#fff"; cx.fillStyle = "#ff3b3b"; cx.lineWidth = 3; cx.beginPath(); cx.arc(a.px, a.py, 8, 0, 7); cx.fill(); cx.stroke(); cx.restore();
   }
+  if ((tool === "bone" || tool === "badjust") && bones.length && !bdrag) {
+    if (!skin) skin = buildSkin(composite(), 0, 0, bones.map(b => ({ ...b })));
+    tint(cx, skin);
+  }
   if (boneTool) { cx.save(); drawBones(); cx.restore(); }
   if (poly) { cx.save(); cx.setLineDash([7, 5]); cx.lineWidth = 2; cx.strokeStyle = "#ff2d55"; cx.beginPath(); poly.forEach((p, i) => i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1])); cx.stroke(); cx.restore(); }
 }
 const isChild = (id, of) => { const seen = new Set(); for (let p = parts.find(a => a.id === id); p && !seen.has(p.id); p = parts.find(a => a.id === p.parent)) { if (p.id === of) return true; seen.add(p.id); } return false; };
 function listBones() {
+  const sel_ = bones.find(a => a.id === bsel);
+  if (sel_) { q("#rbw").value = sel_.r || 40; q("#rbback").checked = !!sel_.back; }
   q("#rblist").innerHTML = bones.map(b => `<button data-bone="${b.id}" class="${b.id === bsel ? "on" : ""}">${esc(b.name)}</button>`).join("") || "<i>No bones yet</i>";
   const b = bones.find(a => a.id === bsel);
   q("#rbedit").hidden = !b;
@@ -411,8 +404,8 @@ function list() {
   q("#rpar").innerHTML = `<option value=0>(nothing - main part)</option>` + parts.filter(p => !isChild(p.id, a.id)).map(p => `<option value=${p.id} ${p.id === a.parent ? "selected" : ""}>${esc(p.name)}</option>`).join("");
 }
 const HELP = {
-  bone: "Drag to add a bone, from the joint toward the tip. First bone: the body. Then start each arm or leg at its shoulder or hip. To continue a limb, start on the tip of the last bone.",
-  badjust: "Drag either end of a bone to move it.",
+  bone: "Colours show what each bone moves. Drag from the joint toward the tip. First bone: the body. Then start each arm or leg at its shoulder or hip. To continue a limb, start on the tip of the last bone.",
+  badjust: "Colours show what each bone moves. Drag bone ends to move them. Wrong colour? Select the bone and change Grab width.",
   bpose: "Drag a bone to bend your character. This is only a test.",
   brush: "Draw on the selected part. Tip: make a new part for each arm, leg, eye or mouth.", eraser: "Erase from the selected part.",
   restore: "Paint back pixels of an imported picture that were erased.", bucket: "Click to fill an area with colour.",
@@ -504,9 +497,11 @@ function onUp() {
   if (down && tool === "bone" && bdrag) {
     const b = bdrag.b;
     if (Math.hypot(b.x2 - b.x1, b.y2 - b.y1) < 15) { bones = bones.filter(a => a !== b); hist.pop(); bsel = 0; msg("Drag, don't just click, to make a bone."); }
-    listBones(); paint();
+    listBones();
   }
+  const wasBone = bdrag && (tool === "bone" || tool === "badjust");
   down = null; bdrag = null;
+  if (wasBone) { skin = null; paint(); }
 }
 
 /* ---------- AI auto rig ---------- */
@@ -595,7 +590,7 @@ function saveRig(add) {
   snap();
   S.rigs = { ...(S.rigs || {}) };
   const id = editId || "r" + Date.now().toString(36);
-  S.rigs[id] = { name: name, bones: bones.length ? bones.map(b => ({ id: b.id, name: b.name, parent: b.parent, x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2 })) : null, parts: out, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  S.rigs[id] = { name: name, bones: bones.length ? bones.map(b => ({ id: b.id, name: b.name, parent: b.parent, x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2, r: b.r, back: b.back })) : null, parts: out, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   S.objs.forEach(o => { if (o.type === "rig" && o.rig === id) { o.name = name; (S.rigs[id].bones || out).forEach(p => { if (o.base["a_" + p.id] === undefined) o.base["a_" + p.id] = 0; }); } });
   editId = id; dirty = false; shut();
   if (add) addToScene(id); else ui(1);
@@ -630,7 +625,7 @@ function build() {
 <div class=bar>${tools.map(a => `<button data-tool=${a[0]}>${a[1]}</button>`).join("")}<input type=color id=rcol value="#111111"><label>Size <input type=range id=rsize min=1 max=90 value=10></label><label><input type=checkbox id=rfill> Filled shapes</label></div>
 <div class=mid><div class=side><b>🦴 Bone rigging</b><button data-tool=bone>➕ 1. Add bone</button><button data-tool=badjust>✋ Adjust bone</button><button data-tool=bpose>🕺 2. Test pose</button>
 <div id=rblist style="display:flex;flex-direction:column;gap:4px"></div>
-<div id=rbedit style="display:flex;flex-direction:column;gap:6px"><input type=text id=rbname><label>Follows<select id=rbpar style="width:100%"></select></label><button data-act=bdel>Delete bone</button></div>
+<div id=rbedit style="display:flex;flex-direction:column;gap:6px"><input type=text id=rbname><label>Follows<select id=rbpar style="width:100%"></select></label><label>Grab width<input type=range id=rbw min=4 max=220 style="width:100%"></label><label><input type=checkbox id=rbback> Draw behind body</label><button data-act=bdel>Delete bone</button></div>
 <button data-act=breset>Reset pose</button><button data-act=bclear>Clear all bones</button>
 <button data-act=big>Bigger art +</button><button data-act=small>Smaller art −</button><button data-act=flip>Flip art ⇋</button>
 <details><summary>Cut-out rigging (advanced, only used without bones)</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><button data-tool=lasso>✂ Lasso cut</button><b>Selected part</b><input type=text id=rname><label>Attached to<select id=rpar style="width:100%"></select></label>
@@ -645,6 +640,9 @@ function build() {
   addEventListener("paste", pasted, true);
   cv.onpointerdown = onDown; cv.onpointermove = onMove; cv.onpointerup = onUp; cv.onpointercancel = onUp;
   q("#rfile").onchange = e => { importImages(e.target.files); e.target.value = ""; };
+  const setBone = (k, v) => { const i = bones.findIndex(a => a.id === bsel); if (i < 0) return; push(); bones[i][k] = v; skin = null; if (tool === "bpose") bones.forEach(b => b.test = 0); setTool("badjust"); };
+  q("#rbw").onchange = e => setBone("r", +e.target.value);
+  q("#rbback").onchange = e => setBone("back", e.target.checked);
   q("#rbname").onchange = e => { const b = bones.find(a => a.id === bsel); if (b) { push(); bones.find(a => a.id === bsel).name = e.target.value.trim() || b.name; listBones(); } };
   q("#rbpar").onchange = e => { push(); const b = bones.find(a => a.id === bsel); if (b) b.parent = +e.target.value; skin = null; paint(); };
   q("#rname").onchange = e => { push(); A().name = e.target.value.trim() || A().name; list(); };
@@ -654,6 +652,7 @@ function build() {
     if (b.dataset.tool) return setTool(b.dataset.tool);
     if (b.dataset.part) { act = +b.dataset.part; list(); return paint(); }
     if (b.dataset.bone) { bsel = +b.dataset.bone; listBones(); return paint(); }
+
     const a = b.dataset.act, i = parts.findIndex(p => p.id === act);
     if (a === "import") q("#rfile").click();
     else if (a === "auto") autoRemove();

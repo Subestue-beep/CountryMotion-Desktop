@@ -1,6 +1,6 @@
 {
   "name": "country-motion",
-  "version": "1.15.0",
+  "version": "1.15.5",
   "description": "Country Motion - countryball animation studio",
   "author": "Country Motion",
   "main": "main.js",
@@ -20,6 +20,6 @@
     "directories": { "buildResources": "build", "output": "dist" },
     "win": { "icon": "build/icon.png", "target": [ { "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] } ] },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
-    "mac": { "icon": "build/icon.png", "category": "public.app-category.graphics-design", "target": [ { "target": "dmg", "arch": ["arm64", "x64"] } ] }
+    "mac": { "icon": "build/icon.png", "category": "public.app-category.graphics-design", "entitlements": "build/entitlements.mac.plist", "entitlementsInherit": "build/entitlements.mac.plist", "extendInfo": { "NSMicrophoneUsageDescription": "Country Motion uses the microphone to record voice overs in the Animation editor." }, "target": [ { "target": "dmg", "arch": ["arm64", "x64"] } ] }
   }
 }
