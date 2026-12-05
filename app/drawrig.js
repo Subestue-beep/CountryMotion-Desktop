@@ -12,10 +12,10 @@ const img = k => {
 const def = o => S.rigs && S.rigs[o.rig];
 const cv2d = () => document.getElementById("cv");
 /* apply the chain of parent rotations, then this part's own rotation */
-function chain(c, parts, p, ang) {
+function chain(c, parts, p, ang, off) {              /* off: how far a part has been moved in the scene */
   const list = [], seen = new Set();
   for (let q = p; q && !seen.has(q.id); q = parts.find(a => a.id === q.parent)) { seen.add(q.id); list.unshift(q); }
-  for (const q of list) { c.translate(q.px, q.py); c.rotate((ang(q) || 0) * Math.PI / 180); c.translate(-q.px, -q.py); }
+  for (const q of list) { if (off) { const d = off(q); c.translate(d[0], d[1]); } c.translate(q.px, q.py); c.rotate((ang(q) || 0) * Math.PI / 180); c.translate(-q.px, -q.py); }
 }
 
 
@@ -106,7 +106,7 @@ window.rigDraw = function (c, o, v) {
   }
   for (const p of r.parts) {
     const im = img(p.k); if (!im) continue;
-    c.save(); chain(c, r.parts, p, q => v["a_" + q.id]); c.drawImage(im, p.x, p.y, p.w, p.h); c.restore();
+    c.save(); chain(c, r.parts, p, q => v["a_" + q.id], q => [v["mx_" + q.id] || 0, v["my_" + q.id] || 0]); c.drawImage(im, p.x, p.y, p.w, p.h); c.restore();
   }
 };
 function addToScene(id) {
@@ -118,7 +118,8 @@ function addToScene(id) {
 }
 
 /* ---------- pick a part on the canvas (cut-out and merged rigs) ----------
-   Click a picture inside the rig to select it; drag it to turn it around its joint (keyframed like its slider).
+   Click a picture inside the rig to select it. Move tool: drag it, drag the arrows around it, or use the arrow keys.
+   Rotate tool: drag it or its ring to turn it around its joint. All of it keyframes like the sliders.
    Dragging the body (the main part) still moves the whole rig. */
 let PICK = null;                                   /* { o: object id, p: part id } */
 const ALPHA = {};
@@ -139,7 +140,7 @@ function partMatrix(o, r, p, v, own) {
   const list = [], seen = new Set();
   for (let q = p; q && !seen.has(q.id); q = r.parts.find(a => a.id === q.parent)) { seen.add(q.id); list.unshift(q); }
   if (!own) list.pop();
-  for (const q of list) m.translateSelf(q.px, q.py).rotateSelf(v["a_" + q.id] || 0).translateSelf(-q.px, -q.py);
+  for (const q of list) m.translateSelf(v["mx_" + q.id] || 0, v["my_" + q.id] || 0).translateSelf(q.px, q.py).rotateSelf(v["a_" + q.id] || 0).translateSelf(-q.px, -q.py);
   return m;
 }
 const local = (m, x, y) => new DOMPoint(x, y).matrixTransform(m.inverse());
@@ -155,35 +156,118 @@ function pickPart(x, y) {
   }
   return null;
 }
-let turn = null;
+/* the selected body part (not the main one) of a rig, if there is one */
+function childPart(o) {
+  if (!o || !PICK || PICK.o !== o.id || o.type !== "rig" || S.mode === "3d" || !o.vis || o.lock) return null;
+  const r = def(o), p = r && !r.bones && r.parts.find(a => a.id === PICK.p);
+  return p && r.parts.some(a => a.id === p.parent) ? { o: o, r: r, p: p } : null;
+}
+function ensure(o, id) { for (const n of ["a_", "mx_", "my_"]) if (o.base[n + id] == null) o.base[n + id] = 0; }
+/* while a part is selected, the editor's arrows (and rotate ring) sit on that part instead of on the whole rig */
+window.cmPartBox = function (o, v, mode) {
+  const s = childPart(o);
+  if (!s || window.CM136T.selIds().length > 1) return null;
+  const p = s.p, m = partMatrix(o, s.r, p, v, true), at = (x, y) => new DOMPoint(x, y).matrixTransform(m);
+  const pts = [at(p.x, p.y), at(p.x + p.w, p.y), at(p.x + p.w, p.y + p.h), at(p.x, p.y + p.h)];
+  const xs = pts.map(q => q.x), ys = pts.map(q => q.y);
+  const hw = (Math.max(...xs) - Math.min(...xs)) / 2, hh = (Math.max(...ys) - Math.min(...ys)) / 2;
+  if (mode !== "rotate") return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2, hw: hw, hh: hh };
+  const j = at(p.px, p.py), half = Math.max(hw, hh);
+  return { cx: j.x, cy: j.y, hw: half, hh: half };
+};
+/* move a part by a distance seen on screen (scene px), whatever way the rig and its parents are turned or flipped */
+function shift(s, m, from, dx, dy) {
+  const a = local(m, 0, 0), b = local(m, dx, dy);
+  setP(s.o, "mx_" + s.p.id, +(from[0] + b.x - a.x).toFixed(2));
+  setP(s.o, "my_" + s.p.id, +(from[1] + b.y - a.y).toFixed(2));
+  if (!s.kids) return;
+  /* dragging the main picture: push the pictures attached to it back, so only the dragged one moves */
+  const turn = -(ev(s.o, t)["a_" + s.p.id] || 0) * Math.PI / 180, co = Math.cos(turn), si = Math.sin(turn);
+  const x = (b.x - a.x) * co - (b.y - a.y) * si, y = (b.x - a.x) * si + (b.y - a.y) * co;
+  for (const k of s.kids) {
+    setP(s.o, "mx_" + k.id, +(k.x - x).toFixed(2));
+    setP(s.o, "my_" + k.id, +(k.y - y).toFixed(2));
+  }
+}
+/* the pictures hanging directly off the main one, with where they are now (null for any other picture) */
+function kidsOf(s) {
+  if (s.r.parts.some(a => a.id === s.p.parent)) return null;
+  const v = ev(s.o, t);
+  return s.r.parts.filter(a => a !== s.p && a.parent === s.p.id).map(a => ({ id: a.id, x: v["mx_" + a.id] || 0, y: v["my_" + a.id] || 0 }));
+}
+let drag = null;
+function begin(e, s, kind, at, axis) {
+  ensure(s.o, s.p.id);
+  const kids = kind === "move" ? kidsOf(s) : null;
+  if (kids) { kids.forEach(k => ensure(s.o, k.id)); s = { o: s.o, r: s.r, p: s.p, kids: kids }; }
+  const v = ev(s.o, t), m = partMatrix(s.o, s.r, s.p, v, false), off = [v["mx_" + s.p.id] || 0, v["my_" + s.p.id] || 0];
+  const d = { s: s, kind: kind, axis: axis, m: m, off: off, at: at, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+  if (kind === "turn") {
+    d.centre = new DOMMatrix(m).translateSelf(off[0], off[1]);
+    const q = local(d.centre, at[0], at[1]);
+    d.last = Math.atan2(q.y - s.p.py, q.x - s.p.px); d.start = d.val = v["a_" + s.p.id] || 0;
+  }
+  drag = d;
+}
+const eatEvent = e => { e.preventDefault(); e.stopImmediatePropagation(); const f = document.activeElement; if (f && f.blur) f.blur(); focus = "cv"; };
 addEventListener("pointerdown", e => {
-  if (e.target !== cv2d() || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || S.mode === "3d") return;
-  const T = window.CM136T; if (T && (T.getMode() !== "move" || T.selIds().length > 1)) return;
-  const at = pt(e), h = pickPart(at[0], at[1]);
-  if (!h) { if (PICK) { PICK = null; if (cur() && cur().type === "rig") setTimeout(insp); } return; }
+  if (el || e.target !== cv2d() || e.button !== 0 || e.ctrlKey || e.metaKey || S.mode === "3d") return;
+  const T = window.CM136T, mode = T.getMode(); if (T.selIds().length > 1) return;
+  const at = pt(e), c = cur(), sel0 = childPart(c);
+  /* the arrows / ring that are showing come first */
+  if (c && c.vis && !c.lock) {
+    const hh = T.h2(c);
+    const head = mode === "move" && hh.heads.find(a => Math.hypot(at[0] - a.x, at[1] - a.y) < 16 * hh.u);
+    const ring = mode === "rotate" && Math.abs(Math.hypot(at[0] - hh.b.cx, at[1] - hh.b.cy) - (hh.R + 6 * hh.u)) < 12 * hh.u;
+    if (head || ring) {
+      if (!sel0) return;                                           /* they belong to a whole object */
+      eatEvent(e); return begin(e, sel0, head ? "move" : "turn", at, head && head.ax);
+    }
+  }
+  if (e.shiftKey || e.altKey) return;                              /* Shift+click multi-selects, Alt+drag moves the whole rig */
+  const h = pickPart(at[0], at[1]);
+  if (!h) { if (PICK) { PICK = null; if (c && c.type === "rig") setTimeout(insp); } return; }
   const top = hit(at[0], at[1]);
   if (top && top !== h.o && S.objs.indexOf(top) > h.i) return;      /* something else is in front */
   PICK = { o: h.o.id, p: h.p.id }; SP = h.p.id; focus = "cv";
-  const main = !h.r.parts.some(a => a.id === h.p.parent);
-  if (main && top === h.o) { setTimeout(() => { insp(); tlr(); }); return; }   /* the normal drag moves the rig */
-  e.preventDefault(); e.stopImmediatePropagation();
-  if (T) T.setSel([h.o.id], h.o.id, false); else { sel = h.o.id; insp(); tlr(); }
-  st("Selected " + h.p.name + (main ? "." : ". Drag to turn it around its joint."));
-  if (main) return;
-  const v = ev(h.o, t), m = partMatrix(h.o, h.r, h.p, v, false), q = local(m, at[0], at[1]);
-  turn = { o: h.o, p: h.p, m: m, id: e.pointerId, x: e.clientX, y: e.clientY, last: Math.atan2(q.y - h.p.py, q.x - h.p.px), val: v["a_" + h.p.id] || 0, moved: false };
+  eatEvent(e);
+  ensure(h.o, h.p.id);
+  T.setSel([h.o.id], h.o.id, false); T.mark(); setTimeout(() => { insp(); tlr(); });
+  st("Selected " + h.p.name + ". Drag to move just this picture. Alt+drag moves the whole rig.");
+  begin(e, h, "move", at, null);
 }, true);
 addEventListener("pointermove", e => {
-  if (!turn || e.pointerId !== turn.id) return;
-  if (!turn.moved) { if (Math.hypot(e.clientX - turn.x, e.clientY - turn.y) < 3) return; turn.moved = true; snap(); }
-  const at = pt(e), q = local(turn.m, at[0], at[1]), a = Math.atan2(q.y - turn.p.py, q.x - turn.p.px);
-  let d = a - turn.last; d = Math.atan2(Math.sin(d), Math.cos(d)); turn.last = a;
-  turn.val += d * 180 / Math.PI;
-  setP(turn.o, "a_" + turn.p.id, +turn.val.toFixed(1)); sync(); tlr();
-  st(turn.p.name + ": " + turn.val.toFixed(0) + " deg");
+  const d = drag; if (!d || e.pointerId !== d.id) return;
+  if (!d.moved) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 3) return; d.moved = true; snap(); ensure(d.s.o, d.s.p.id); (d.s.kids || []).forEach(k => ensure(d.s.o, k.id)); }
+  const T = window.CM136T, at = pt(e), snapped = T.snapping(e), id = d.s.p.id;
+  if (d.kind === "turn") {
+    const q = local(d.centre, at[0], at[1]), a = Math.atan2(q.y - d.s.p.py, q.x - d.s.p.px);
+    const step = a - d.last; d.last = a; d.val += Math.atan2(Math.sin(step), Math.cos(step)) * 180 / Math.PI;
+    const val = snapped ? Math.round(d.val / T.SN.rot) * T.SN.rot : d.val;
+    setP(d.s.o, "a_" + id, +val.toFixed(1)); st(d.s.p.name + ": " + val.toFixed(0) + " deg");
+  } else {
+    let dx = d.axis === "y" ? 0 : at[0] - d.at[0], dy = d.axis === "x" ? 0 : at[1] - d.at[1];
+    if (snapped && T.SN.mv2 > 0) { dx = Math.round(dx / T.SN.mv2) * T.SN.mv2; dy = Math.round(dy / T.SN.mv2) * T.SN.mv2; }
+    shift(d.s, d.m, d.off, dx, dy); st(d.s.p.name + " moved " + Math.round(dx) + ", " + Math.round(dy));
+  }
+  window.CM136T.mark(); sync(); tlr();
 }, true);
-const release = e => { if (!turn || e.pointerId !== turn.id) return; const moved = turn.moved; turn = null; if (moved) ui(1); };
+const release = e => { if (!drag || e.pointerId !== drag.id) return; const moved = drag.moved; drag = null; window.CM136T.mark(); if (moved) ui(1); };
 addEventListener("pointerup", release, true); addEventListener("pointercancel", release, true);
+/* keyboard arrows nudge the selected part: 1 px, or 10 px with Shift */
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+addEventListener("keydown", e => {
+  const dir = ARROWS[e.key], f = e.target;
+  if (!dir || el || e.ctrlKey || e.metaKey || e.altKey || focus !== "cv" || (f && (/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName) || f.isContentEditable))) return;
+  const s = childPart(cur()); if (!s) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (!e.repeat) snap();
+  ensure(s.o, s.p.id);
+  const v = ev(s.o, t), n = e.shiftKey ? 10 : 1;
+  shift(s, partMatrix(s.o, s.r, s.p, v, false), [v["mx_" + s.p.id] || 0, v["my_" + s.p.id] || 0], dir[0] * n, dir[1] * n);
+  window.CM136T.mark(); sync(); tlr();
+}, true);
+
 /* outline the picked picture and its joint (editor view only, never in exports) */
 const _draw = draw;
 draw = function (c, time, k, showUi) {
@@ -210,7 +294,7 @@ insp = function () {
   if (!joints.some(p => p.id === SP)) SP = joints[0].id;
   const sl = (k, label, min, max, step) => `<label style="display:block;margin-top:6px">${label}<input type=range data-rgp="${k}" min=${min} max=${max} step=${step} value="${v[k] || 0}" style="width:100%"></label>`;
   $("#insp").innerHTML = `<h4>${esc(o.name)}</h4><div class=r><button data-rg=edit class=pri>Edit drawing / rig</button><button data-rg=del>Delete</button></div>
-<p class=h>Drag it on the canvas to move it. Move the playhead, then drag a slider to keyframe.</p>
+<p class=h>Drag any picture to move just that part, or Alt+drag to move the whole thing. Move the playhead, then drag a slider to keyframe.</p>
 ${sl("sx", "Width", -3, 3, .05)}${sl("sy", "Height", .1, 3, .05)}${sl("rot", "Rotate", -180, 180, 1)}
 ${picked(o, r, sl)}<h4>${r.bones ? "Bones" : "Limbs"}</h4>${joints.map(p => sl("a_" + p.id, esc(p.name), -180, 180, 1)).join("")}
 <h4>Quick motion</h4><select id=rgsel style="width:100%">${joints.map(p => `<option value=${p.id} ${p.id === SP ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
@@ -220,7 +304,9 @@ function picked(o, r, sl) {
   if (r.bones || r.parts.length < 2) return "";
   const p = PICK && PICK.o === o.id && r.parts.find(a => a.id === PICK.p);
   if (!p) return `<p class=h>Click a picture inside the rig on the canvas to select just that part.</p>`;
-  return `<h4>Selected part: ${esc(p.name)}</h4>${sl("a_" + p.id, "Turn this part", -180, 180, 1)}<div class=r><button data-rg=zero>Reset this part</button></div>`;
+  const child = r.parts.some(a => a.id === p.parent);
+  if (child) ensure(o, p.id);
+  return `<h4>Selected part: ${esc(p.name)}</h4>${child ? sl("mx_" + p.id, "Move left / right", -800, 800, 1) + sl("my_" + p.id, "Move up / down", -800, 800, 1) : ""}${sl("a_" + p.id, "Turn this part", -180, 180, 1)}<div class=r><button data-rg=zero>Reset this part</button></div>`;
 }
 let dragging = false;
 $("#insp").addEventListener("input", e => {
@@ -236,7 +322,7 @@ $("#insp").addEventListener("click", e => {
   const a = e.target.dataset.rg, o = cur(); if (!a || !o || o.type !== "rig") return;
   if (a === "edit") return open(o.rig);
   snap();
-  if (a === "zero") { if (PICK) setP(o, "a_" + PICK.p, 0); }
+  if (a === "zero") { if (PICK) { ensure(o, PICK.p); for (const n of ["a_", "mx_", "my_"]) setP(o, n + PICK.p, 0); } }
   else if (a === "del") { S.objs = S.objs.filter(x => x !== o); sel = null; }
   else {
     const k = "a_" + SP, from = ev(o, t)[k] || 0;

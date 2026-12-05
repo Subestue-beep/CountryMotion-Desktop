@@ -583,7 +583,7 @@ function b2(o, v) {
   return { cx: v.x, cy: v.y + oy, hw: hw * Math.abs(v.sx || 1), hh: hh * Math.abs(v.sy || 1) };
 }
 function h2(o) {
-  const v = ev(o, t), cm = ev(camO(), t), u = 1 / (cm.zm || 1), b = b2(o, v), R = Math.max(b.hw, b.hh) + 24 * u;
+  const v = ev(o, t), cm = ev(camO(), t), u = 1 / (cm.zm || 1), b = (window.cmPartBox && window.cmPartBox(o, v, MODE)) || b2(o, v), R = Math.max(b.hw, b.hh) + 24 * u;
   return { v: v, u: u, b: b, R: R, heads: [{ ax: "x", dx: -1, dy: 0 }, { ax: "x", dx: 1, dy: 0 }, { ax: "y", dx: 0, dy: -1 }, { ax: "y", dx: 0, dy: 1 }].map(a => ({ ax: a.ax, dx: a.dx, dy: a.dy, x: b.cx + a.dx * (R + 18 * u), y: b.cy + a.dy * (R + 18 * u) })) };
 }
 function pickObj(e) {
@@ -905,5 +905,5 @@ $("#insp").addEventListener("change", e => {
 });
 
 refreshMTB();
-window.CM136T = { MS: MS, selIds: selIds, selObjs: selObjs, setSel: setSel, SN: SN, setMode: setMode, getMode: () => MODE, snapping: snapping, refreshMTB: refreshMTB, ringBasis: ringBasis, doCut: doCut };
+window.CM136T = { h2: h2, mark: mark, MS: MS, selIds: selIds, selObjs: selObjs, setSel: setSel, SN: SN, setMode: setMode, getMode: () => MODE, snapping: snapping, refreshMTB: refreshMTB, ringBasis: ringBasis, doCut: doCut };
 })();

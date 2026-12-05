@@ -111,8 +111,9 @@ two or more of them (on the canvas, or on their names in the timeline), then **r
 It uses the same selection as Shift+click, so you can also drag the selected pictures around together first. The result is one
 rig: drag it to move everything, and use the **Limbs** sliders to rotate and keyframe each picture. The biggest picture
 is the body and the others hang from it; **Edit drawing / rig** lets you move joints.
-With the **Move** tool you can also click a picture inside the rig to select only that part and drag it to turn it
-around its joint (red dot); dragging the body moves the whole rig. You can Ctrl+select a merged rig
+Click a picture inside the rig to select only that part. **Move** tool: drag it, drag its arrows, or press the arrow
+keys (Shift = 10 px). **Rotate** tool: drag it or its ring to turn it around its joint (red dot). Both keyframe.
+Dragging any picture (the body too) moves only that picture; Alt+drag moves the whole rig. You can Ctrl+select a merged rig
 with more pictures and merge again (rigs with bones cannot be merged). The body picture's position keys and the first
 appear key carry over; other keys on the old pictures do not. Undo splits the rig again. Code: `app/merge.js`.
 
