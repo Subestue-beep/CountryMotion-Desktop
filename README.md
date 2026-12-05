@@ -105,6 +105,22 @@ New backgrounds for it: **Warm studio**, **Old map** and **Dark history** (the p
 Squish: Width/Height keys (and Talk to audio) squash the ball like the video: it goes wide and flat, the sides bulge, the shadow spreads. Eyes in Style 2 get a thin pen outline, rounded corners and soft shading.
 Code: `app/index.html`, search for `3D STYLE 2` (`s2Body`, `s2Eyes`, `s2Vig`).
 
+## Merge pictures into 1 rig (2D)
+Add pictures with **Scene & text -> Data panels -> Plain image**. Hold **Ctrl** (left or right; Cmd on Mac) and click
+two or more of them (on the canvas, or on their names in the timeline), then **right-click -> Merge**.
+It uses the same selection as Shift+click, so you can also drag the selected pictures around together first. The result is one
+rig: drag it to move everything, and use the **Limbs** sliders to rotate and keyframe each picture. The biggest picture
+is the body and the others hang from it; **Edit drawing / rig** lets you move joints. You can Ctrl+select a merged rig
+with more pictures and merge again (rigs with bones cannot be merged). The body picture's position keys and the first
+appear key carry over; other keys on the old pictures do not. Undo splits the rig again. Code: `app/merge.js`.
+
+## Melted countryballs, flag bend, your own eyes (2D)
+Select a countryball. **Body look -> Melted** gives the soft blob shape (round balls only; **Melt amount** can be keyframed).
+**Flag 3D bend** curves the left and right sides of the flag up or down, separately (also keyframable).
+**My eyes** uploads eye pictures: one eye, a left + right pair of files, or one picture holding both. Switching between
+your eyes and the built-in ones is a hard cut on the timeline, so you can blink by keying Built-in eyes + Closed.
+3D Style 2 projects keep their own body and flag, but can use uploaded eyes. Code: `app/looks.js`.
+
 ## Eye styles
 Select a countryball and pick **Eyes** in the side panel (2D and 3D). Besides the originals there are five more:
 **Mad**, **Pleased**, **Sad**, **Wink** (a half-closed left eye and a round right eye) and **Happy** (the "Half" eye upside down).

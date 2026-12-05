@@ -95,8 +95,9 @@ const SKINS = new WeakMap();
 /* ---------- scene object ---------- */
 window.rigDraw = function (c, o, v) {
   const r = def(o); if (!r) return;
-  o._w = r.w * SC; o._h = r.h * SC;
-  c.scale(v.sx * SC, v.sy * SC); c.translate(-r.cx, -r.cy);
+  const sc = r.sc || SC;                      /* merged rigs bigger than the studio carry their own scale */
+  o._w = r.w * sc; o._h = r.h * sc;
+  c.scale(v.sx * sc, v.sy * sc); c.translate(-r.cx, -r.cy);
   if (r.bones) {
     const p = r.parts[0], im = img(p.k); if (!im) return;
     let sk = SKINS.get(r); if (!sk) SKINS.set(r, sk = buildSkin(im, p.x, p.y, r.bones));
@@ -104,7 +105,7 @@ window.rigDraw = function (c, o, v) {
   }
   for (const p of r.parts) {
     const im = img(p.k); if (!im) continue;
-    c.save(); chain(c, r.parts, p, q => v["a_" + q.id]); c.drawImage(im, p.x, p.y); c.restore();
+    c.save(); chain(c, r.parts, p, q => v["a_" + q.id]); c.drawImage(im, p.x, p.y, p.w, p.h); c.restore();
   }
 };
 function addToScene(id) {
@@ -577,6 +578,8 @@ function saveRig(add) {
   const out = [];
   const art = bones.length ? [{ id: parts[0].id, name: "Picture", cv: composite(), px: N / 2, py: N / 2, parent: 0 }] : parts;
   for (const p of art) {
+    /* an untouched picture keeps its stored file, so editing a rig does not make it blurrier */
+    if (p.src && p.src.cv === p.cv) { const s = p.src; out.push({ id: p.id, name: p.name, k: s.k, x: s.x, y: s.y, w: s.w, h: s.h, px: p.px, py: p.py, parent: p.parent }); continue; }
     const b = bounds(p.cv); if (!b) continue;
     const c = document.createElement("canvas"); c.width = b.w; c.height = b.h;
     c.getContext("2d").drawImage(p.cv, -b.x, -b.y);
@@ -590,7 +593,8 @@ function saveRig(add) {
   snap();
   S.rigs = { ...(S.rigs || {}) };
   const id = editId || "r" + Date.now().toString(36);
-  S.rigs[id] = { name: name, bones: bones.length ? bones.map(b => ({ id: b.id, name: b.name, parent: b.parent, x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2, r: b.r, back: b.back })) : null, parts: out, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  const sc = S.rigs[id] && S.rigs[id].sc;
+  S.rigs[id] = { name: name, ...(sc ? { sc: sc } : {}), bones: bones.length ? bones.map(b => ({ id: b.id, name: b.name, parent: b.parent, x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2, r: b.r, back: b.back })) : null, parts: out, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   S.objs.forEach(o => { if (o.type === "rig" && o.rig === id) { o.name = name; (S.rigs[id].bones || out).forEach(p => { if (o.base["a_" + p.id] === undefined) o.base["a_" + p.id] = 0; }); } });
   editId = id; dirty = false; shut();
   if (add) addToScene(id); else ui(1);
@@ -694,7 +698,7 @@ async function open(id) {
   let loaded = [];
   if (r) loaded = await Promise.all(r.parts.map(p => new Promise(res => {
     const c = mk(), im = new Image();
-    im.onload = () => { g2(c).drawImage(im, p.x, p.y); res({ id: p.id, name: p.name, cv: c, orig: copy(c), px: p.px, py: p.py, parent: p.parent, test: 0 }); };
+    im.onload = () => { g2(c).drawImage(im, p.x, p.y, p.w, p.h); res({ src: { cv: c, k: p.k, x: p.x, y: p.y, w: p.w, h: p.h }, id: p.id, name: p.name, cv: c, orig: copy(c), px: p.px, py: p.py, parent: p.parent, test: 0 }); };
     im.onerror = () => res({ id: p.id, name: p.name, cv: c, orig: null, px: p.px, py: p.py, parent: p.parent, test: 0 });
     im.src = S.pimg[p.k];
   })));
