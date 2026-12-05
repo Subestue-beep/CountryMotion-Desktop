@@ -2224,13 +2224,17 @@ $("#stg").onclick=showSettings;
 })();
 
 /* ---------- update log ---------- */
-const APP_VER="1.16.0";
+const APP_VER="1.16.1";
 /* Newest first. To add an update: copy the top block, change v / date / title, and list what changed.
    t = "new" | "better" | "fix" */
 const UPDATES=[
+  {v:"1.16.1",date:"2026-12-04",title:"Merged rig part controls",items:[
+    {t:"fix",x:"Click a picture inside a merged rig to select and rotate that exact part around its joint, while the main body still moves the whole rig."}
+  ]},
   {v:"1.16.0",date:"2026-12-04",title:"Merge pictures into 1 rig, melted countryballs, custom eyes",items:[
     {t:"new",x:"Hold Ctrl (left or right, Cmd on Mac) and click plain images to select several at once, on the canvas or by their names in the timeline."},
     {t:"new",x:"Right-click and choose Merge into 1 rig: the pictures move as one character, and every picture is still its own body part you can rotate and keyframe."},
+    {t:"new",x:"Click a picture inside a merged rig to select just that part, then drag it to turn it around its joint. Drag the body to move the whole rig."},
     {t:"new",x:"Melted countryballs (2D): select a ball and press Melted for a soft, hand-drawn blob shape. Melt amount can be keyframed, and outline thickness is adjustable."},
     {t:"new",x:"Flag 3D bend: make the left and right sides of the flag curve up, down or stay flat, each on its own."},
     {t:"new",x:"Upload your own eyes: one eye, a left and right picture, or both eyes in one picture."}

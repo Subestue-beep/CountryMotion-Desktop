@@ -10,6 +10,7 @@ const img = k => {
   return i.complete && i.naturalWidth ? i : null;
 };
 const def = o => S.rigs && S.rigs[o.rig];
+const cv2d = () => document.getElementById("cv");
 /* apply the chain of parent rotations, then this part's own rotation */
 function chain(c, parts, p, ang) {
   const list = [], seen = new Set();
@@ -116,6 +117,88 @@ function addToScene(id) {
   appear(o); S.objs.push(o); sel = o.id; ui(1);
 }
 
+/* ---------- pick a part on the canvas (cut-out and merged rigs) ----------
+   Click a picture inside the rig to select it; drag it to turn it around its joint (keyframed like its slider).
+   Dragging the body (the main part) still moves the whole rig. */
+let PICK = null;                                   /* { o: object id, p: part id } */
+const ALPHA = {};
+function alphaAt(k, u, w) {                        /* u, w: 0..1 across the part's picture */
+  if (u < 0 || w < 0 || u >= 1 || w >= 1) return 0;
+  let a = ALPHA[k];
+  if (!a) {
+    const im = img(k); if (!im) return 0;
+    const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0);
+    a = ALPHA[k] = { g: g, w: c.width, h: c.height };
+  }
+  return a.g.getImageData(u * a.w | 0, w * a.h | 0, 1, 1).data[3];
+}
+/* picture coordinates of the rig -> scene, including every joint above (and optionally of) this part */
+function partMatrix(o, r, p, v, own) {
+  const sc = r.sc || SC, m = new DOMMatrix().translateSelf(v.x, v.y).rotateSelf(v.rot).scaleSelf(v.sx * sc, v.sy * sc).translateSelf(-r.cx, -r.cy);
+  const list = [], seen = new Set();
+  for (let q = p; q && !seen.has(q.id); q = r.parts.find(a => a.id === q.parent)) { seen.add(q.id); list.unshift(q); }
+  if (!own) list.pop();
+  for (const q of list) m.translateSelf(q.px, q.py).rotateSelf(v["a_" + q.id] || 0).translateSelf(-q.px, -q.py);
+  return m;
+}
+const local = (m, x, y) => new DOMPoint(x, y).matrixTransform(m.inverse());
+function pickPart(x, y) {
+  for (let i = S.objs.length - 1; i >= 0; i--) {
+    const o = S.objs[i], r = o.type === "rig" && def(o);
+    if (!r || r.bones || r.parts.length < 2 || !o.vis || o.lock) continue;
+    const v = ev(o, t); if (v.op <= .01 || !v.sx || !v.sy) continue;
+    for (let n = r.parts.length - 1; n >= 0; n--) {              /* front picture first */
+      const p = r.parts[n], q = local(partMatrix(o, r, p, v, true), x, y);
+      if (alphaAt(p.k, (q.x - p.x) / p.w, (q.y - p.y) / p.h) > 20) return { o: o, r: r, p: p, i: i };
+    }
+  }
+  return null;
+}
+let turn = null;
+addEventListener("pointerdown", e => {
+  if (e.target !== cv2d() || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || S.mode === "3d") return;
+  const T = window.CM136T; if (T && (T.getMode() !== "move" || T.selIds().length > 1)) return;
+  const at = pt(e), h = pickPart(at[0], at[1]);
+  if (!h) { if (PICK) { PICK = null; if (cur() && cur().type === "rig") setTimeout(insp); } return; }
+  const top = hit(at[0], at[1]);
+  if (top && top !== h.o && S.objs.indexOf(top) > h.i) return;      /* something else is in front */
+  PICK = { o: h.o.id, p: h.p.id }; SP = h.p.id; focus = "cv";
+  const main = !h.r.parts.some(a => a.id === h.p.parent);
+  if (main && top === h.o) { setTimeout(() => { insp(); tlr(); }); return; }   /* the normal drag moves the rig */
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (T) T.setSel([h.o.id], h.o.id, false); else { sel = h.o.id; insp(); tlr(); }
+  st("Selected " + h.p.name + (main ? "." : ". Drag to turn it around its joint."));
+  if (main) return;
+  const v = ev(h.o, t), m = partMatrix(h.o, h.r, h.p, v, false), q = local(m, at[0], at[1]);
+  turn = { o: h.o, p: h.p, m: m, id: e.pointerId, x: e.clientX, y: e.clientY, last: Math.atan2(q.y - h.p.py, q.x - h.p.px), val: v["a_" + h.p.id] || 0, moved: false };
+}, true);
+addEventListener("pointermove", e => {
+  if (!turn || e.pointerId !== turn.id) return;
+  if (!turn.moved) { if (Math.hypot(e.clientX - turn.x, e.clientY - turn.y) < 3) return; turn.moved = true; snap(); }
+  const at = pt(e), q = local(turn.m, at[0], at[1]), a = Math.atan2(q.y - turn.p.py, q.x - turn.p.px);
+  let d = a - turn.last; d = Math.atan2(Math.sin(d), Math.cos(d)); turn.last = a;
+  turn.val += d * 180 / Math.PI;
+  setP(turn.o, "a_" + turn.p.id, +turn.val.toFixed(1)); sync(); tlr();
+  st(turn.p.name + ": " + turn.val.toFixed(0) + " deg");
+}, true);
+const release = e => { if (!turn || e.pointerId !== turn.id) return; const moved = turn.moved; turn = null; if (moved) ui(1); };
+addEventListener("pointerup", release, true); addEventListener("pointercancel", release, true);
+/* outline the picked picture and its joint (editor view only, never in exports) */
+const _draw = draw;
+draw = function (c, time, k, showUi) {
+  _draw.apply(this, arguments);
+  if (!showUi || playing || !PICK || PICK.o !== sel || S.mode === "3d") return;
+  const o = cur(), r = o && def(o), p = r && r.parts.find(a => a.id === PICK.p); if (!p || r.bones) return;
+  const v = ev(o, time), m = partMatrix(o, r, p, v, true), cm = ev(camO(), time);
+  const at = (x, y) => new DOMPoint(x, y).matrixTransform(m);
+  c.save(); c.scale(k, k); c.translate(480, 270); c.scale(cm.zm, cm.zm); c.translate(-cm.cx, -cm.cy);
+  c.beginPath(); [[p.x, p.y], [p.x + p.w, p.y], [p.x + p.w, p.y + p.h], [p.x, p.y + p.h]].forEach((q, i) => { const s = at(q[0], q[1]); i ? c.lineTo(s.x, s.y) : c.moveTo(s.x, s.y); }); c.closePath();
+  c.strokeStyle = "#ffb000"; c.lineWidth = 2.5; c.setLineDash([8, 5]); c.stroke(); c.setLineDash([]);
+  if (r.parts.some(a => a.id === p.parent)) { const j = at(p.px, p.py); c.beginPath(); c.arc(j.x, j.y, 5, 0, 7); c.fillStyle = "#ff3b3b"; c.strokeStyle = "#fff"; c.lineWidth = 2; c.fill(); c.stroke(); }
+  c.restore();
+};
+
 /* ---------- inspector ---------- */
 let SP = null;
 const _insp = insp;
@@ -129,10 +212,16 @@ insp = function () {
   $("#insp").innerHTML = `<h4>${esc(o.name)}</h4><div class=r><button data-rg=edit class=pri>Edit drawing / rig</button><button data-rg=del>Delete</button></div>
 <p class=h>Drag it on the canvas to move it. Move the playhead, then drag a slider to keyframe.</p>
 ${sl("sx", "Width", -3, 3, .05)}${sl("sy", "Height", .1, 3, .05)}${sl("rot", "Rotate", -180, 180, 1)}
-<h4>${r.bones ? "Bones" : "Limbs"}</h4>${joints.map(p => sl("a_" + p.id, esc(p.name), -180, 180, 1)).join("")}
+${picked(o, r, sl)}<h4>${r.bones ? "Bones" : "Limbs"}</h4>${joints.map(p => sl("a_" + p.id, esc(p.name), -180, 180, 1)).join("")}
 <h4>Quick motion</h4><select id=rgsel style="width:100%">${joints.map(p => `<option value=${p.id} ${p.id === SP ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
 <div class=r><button data-rg=wave>Wave</button><button data-rg=swing>Walk swing</button></div>`;
 };
+function picked(o, r, sl) {
+  if (r.bones || r.parts.length < 2) return "";
+  const p = PICK && PICK.o === o.id && r.parts.find(a => a.id === PICK.p);
+  if (!p) return `<p class=h>Click a picture inside the rig on the canvas to select just that part.</p>`;
+  return `<h4>Selected part: ${esc(p.name)}</h4>${sl("a_" + p.id, "Turn this part", -180, 180, 1)}<div class=r><button data-rg=zero>Reset this part</button></div>`;
+}
 let dragging = false;
 $("#insp").addEventListener("input", e => {
   const k = e.target.dataset.rgp, o = cur(); if (!k || !o || o.type !== "rig") return;
@@ -147,7 +236,8 @@ $("#insp").addEventListener("click", e => {
   const a = e.target.dataset.rg, o = cur(); if (!a || !o || o.type !== "rig") return;
   if (a === "edit") return open(o.rig);
   snap();
-  if (a === "del") { S.objs = S.objs.filter(x => x !== o); sel = null; }
+  if (a === "zero") { if (PICK) setP(o, "a_" + PICK.p, 0); }
+  else if (a === "del") { S.objs = S.objs.filter(x => x !== o); sel = null; }
   else {
     const k = "a_" + SP, from = ev(o, t)[k] || 0;
     const seq = a === "wave" ? [0, 35, -15, 35, -15, 0] : [0, 28, 0, -28, 0, 28, 0, -28, 0];

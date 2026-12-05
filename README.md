@@ -110,7 +110,9 @@ Add pictures with **Scene & text -> Data panels -> Plain image**. Hold **Ctrl** 
 two or more of them (on the canvas, or on their names in the timeline), then **right-click -> Merge**.
 It uses the same selection as Shift+click, so you can also drag the selected pictures around together first. The result is one
 rig: drag it to move everything, and use the **Limbs** sliders to rotate and keyframe each picture. The biggest picture
-is the body and the others hang from it; **Edit drawing / rig** lets you move joints. You can Ctrl+select a merged rig
+is the body and the others hang from it; **Edit drawing / rig** lets you move joints.
+With the **Move** tool you can also click a picture inside the rig to select only that part and drag it to turn it
+around its joint (red dot); dragging the body moves the whole rig. You can Ctrl+select a merged rig
 with more pictures and merge again (rigs with bones cannot be merged). The body picture's position keys and the first
 appear key carry over; other keys on the old pictures do not. Undo splits the rig again. Code: `app/merge.js`.
 
