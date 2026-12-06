@@ -15,7 +15,7 @@ const cv2d = () => document.getElementById("cv");
 function chain(c, parts, p, ang, off) {              /* off: how far a part has been moved in the scene */
   const list = [], seen = new Set();
   for (let q = p; q && !seen.has(q.id); q = parts.find(a => a.id === q.parent)) { seen.add(q.id); list.unshift(q); }
-  for (const q of list) { if (off) { const d = off(q); c.translate(d[0], d[1]); } c.translate(q.px, q.py); c.rotate((ang(q) || 0) * Math.PI / 180); c.translate(-q.px, -q.py); }
+  for (const q of list) { if (off) { const d = off(q); c.translate(d[0], d[1]); } c.translate(q.px, q.py); c.rotate((ang(q) || 0) * Math.PI / 180); if (off) { const d = off(q); if (d[2] != null && (d[2] !== 1 || d[3] !== 1)) c.scale(d[2], d[3]); } c.translate(-q.px, -q.py); }
 }
 
 
@@ -106,7 +106,7 @@ window.rigDraw = function (c, o, v) {
   }
   for (const p of r.parts) {
     const im = img(p.k); if (!im) continue;
-    c.save(); chain(c, r.parts, p, q => v["a_" + q.id], q => [v["mx_" + q.id] || 0, v["my_" + q.id] || 0]); c.drawImage(im, p.x, p.y, p.w, p.h); c.restore();
+    c.save(); chain(c, r.parts, p, q => v["a_" + q.id], q => [v["mx_" + q.id] || 0, v["my_" + q.id] || 0, v["sx_" + q.id] == null ? 1 : v["sx_" + q.id], v["sy_" + q.id] == null ? 1 : v["sy_" + q.id]]); c.drawImage(im, p.x, p.y, p.w, p.h); c.restore();
   }
 };
 function addToScene(id) {
@@ -140,7 +140,7 @@ function partMatrix(o, r, p, v, own) {
   const list = [], seen = new Set();
   for (let q = p; q && !seen.has(q.id); q = r.parts.find(a => a.id === q.parent)) { seen.add(q.id); list.unshift(q); }
   if (!own) list.pop();
-  for (const q of list) m.translateSelf(v["mx_" + q.id] || 0, v["my_" + q.id] || 0).translateSelf(q.px, q.py).rotateSelf(v["a_" + q.id] || 0).translateSelf(-q.px, -q.py);
+  for (const q of list) m.translateSelf(v["mx_" + q.id] || 0, v["my_" + q.id] || 0).translateSelf(q.px, q.py).rotateSelf(v["a_" + q.id] || 0).scaleSelf(v["sx_" + q.id] == null ? 1 : v["sx_" + q.id], v["sy_" + q.id] == null ? 1 : v["sy_" + q.id]).translateSelf(-q.px, -q.py);
   return m;
 }
 const local = (m, x, y) => new DOMPoint(x, y).matrixTransform(m.inverse());
@@ -162,7 +162,7 @@ function childPart(o) {
   const r = def(o), p = r && !r.bones && r.parts.find(a => a.id === PICK.p);
   return p && r.parts.some(a => a.id === p.parent) ? { o: o, r: r, p: p } : null;
 }
-function ensure(o, id) { for (const n of ["a_", "mx_", "my_"]) if (o.base[n + id] == null) o.base[n + id] = 0; }
+function ensure(o, id) { for (const n of ["a_", "mx_", "my_"]) if (o.base[n + id] == null) o.base[n + id] = 0; for (const n of ["sx_", "sy_"]) if (o.base[n + id] == null) o.base[n + id] = 1; }
 /* while a part is selected, the editor's arrows (and rotate ring) sit on that part instead of on the whole rig */
 window.cmPartBox = function (o, v, mode) {
   const s = childPart(o);
@@ -224,6 +224,7 @@ addEventListener("pointerdown", e => {
       eatEvent(e); return begin(e, sel0, head ? "move" : "turn", at, head && head.ax);
     }
   }
+  if (e.altKey && PICK) { PICK = null; setTimeout(() => { insp(); tlr(); }); }          /* Alt+click: back to the whole rig */
   if (e.shiftKey || e.altKey) return;                              /* Shift+click multi-selects, Alt+drag moves the whole rig */
   const h = pickPart(at[0], at[1]);
   if (!h) { if (PICK) { PICK = null; if (c && c.type === "rig") setTimeout(insp); } return; }
@@ -294,21 +295,37 @@ insp = function () {
   if (!joints.some(p => p.id === SP)) SP = joints[0].id;
   const sl = (k, label, min, max, step) => `<label style="display:block;margin-top:6px">${label}<input type=range data-rgp="${k}" min=${min} max=${max} step=${step} value="${v[k] || 0}" style="width:100%"></label>`;
   $("#insp").innerHTML = `<h4>${esc(o.name)}</h4><div class=r><button data-rg=edit class=pri>Edit drawing / rig</button><button data-rg=del>Delete</button></div>
-<p class=h>Drag any picture to move just that part, or Alt+drag to move the whole thing. Move the playhead, then drag a slider to keyframe.</p>
-${sl("sx", "Width", -3, 3, .05)}${sl("sy", "Height", .1, 3, .05)}${sl("rot", "Rotate", -180, 180, 1)}
-${picked(o, r, sl)}<h4>${r.bones ? "Bones" : "Limbs"}</h4>${joints.map(p => sl("a_" + p.id, esc(p.name), -180, 180, 1)).join("")}
+<p class=h>Select a picture, then use Squish to flatten or stretch it. Drag any picture to move just that part, or Alt+drag to move the whole thing. Move the playhead, then drag a slider to keyframe.</p>
+${picked(o, r, sl) || whole(o, r, sl)}<h4>${r.bones ? "Bones" : "Limbs"}</h4>${joints.map(p => sl("a_" + p.id, esc(p.name), -180, 180, 1)).join("")}
 <h4>Quick motion</h4><select id=rgsel style="width:100%">${joints.map(p => `<option value=${p.id} ${p.id === SP ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
 <div class=r><button data-rg=wave>Wave</button><button data-rg=swing>Walk swing</button></div>`;
 };
+function whole(o, r, sl) {
+  const note = r.bones || r.parts.length < 2 ? "" : `<p class=h>Whole rig selected: these change every picture together. Click a picture to adjust just that part.</p>`;
+  return `<h4>Whole rig</h4>${note}${sl("sx", "Width", -3, 3, .05)}${sl("sy", "Height", .1, 3, .05)}${sl("rot", "Rotate", -180, 180, 1)}` +
+    (r.bones ? "" : `<label style="display:block;margin-top:6px">Squish (squash / stretch)<input type=range data-rgq=all min=-.8 max=.8 step=.02 value=0 style="width:100%"></label>`) +
+    (r.bones || r.parts.length < 2 ? "" : "");
+}
 function picked(o, r, sl) {
   if (r.bones || r.parts.length < 2) return "";
   const p = PICK && PICK.o === o.id && r.parts.find(a => a.id === PICK.p);
-  if (!p) return `<p class=h>Click a picture inside the rig on the canvas to select just that part.</p>`;
+  if (!p) return "";
   const child = r.parts.some(a => a.id === p.parent);
   if (child) ensure(o, p.id);
-  return `<h4>Selected part: ${esc(p.name)}</h4>${child ? sl("mx_" + p.id, "Move left / right", -800, 800, 1) + sl("my_" + p.id, "Move up / down", -800, 800, 1) : ""}${sl("a_" + p.id, "Turn this part", -180, 180, 1)}<div class=r><button data-rg=zero>Reset this part</button></div>`;
+  return `<h4>Selected part: ${esc(p.name)}</h4>${child ? sl("mx_" + p.id, "Move left / right", -800, 800, 1) + sl("my_" + p.id, "Move up / down", -800, 800, 1) : ""}${sl("a_" + p.id, "Turn this part", -180, 180, 1)}<label style="display:block;margin-top:6px">Squish (squash / stretch)<input type=range data-rgq="${p.id}" min=-.8 max=.8 step=.02 value="${squishOf(o, p.id)}" style="width:100%"></label>${sl("sx_" + p.id, "Width", -3, 3, .02)}${sl("sy_" + p.id, "Height", .1, 3, .02)}<div class=r><button data-rg=zero>Reset this part</button><button data-rg=whole>Select whole rig</button></div>`;
 }
-let dragging = false;
+const sget = (v, k) => v[k] == null ? 1 : v[k];
+function squishOf(o, id) { const v = ev(o, t), y = sget(v, "sy_" + id); return +(1 - y).toFixed(2); }
+let dragging = false, WB = [1, 1];
+/* one slider: squash (flatter and wider) or stretch (taller and thinner), keeping the volume */
+$("#insp").addEventListener("input", e => {
+  const id = e.target.dataset.rgq, o = cur(); if (id == null || !o || o.type !== "rig") return;
+  if (!dragging) { snap(); dragging = true; const v0 = ev(o, t); WB = [v0.sx, v0.sy]; }
+  if (id === "all") { const f = 1 - +e.target.value; setP(o, "sx", +(WB[0] / f).toFixed(3)); setP(o, "sy", +(WB[1] * f).toFixed(3)); tlr(); return; }
+  ensure(o, +id); const a = +e.target.value, y = 1 - a, x = +(1 / y).toFixed(3);
+  setP(o, "sy_" + id, +y.toFixed(3)); setP(o, "sx_" + id, x); tlr();
+});
+$("#insp").addEventListener("change", e => { if (e.target.dataset.rgq) { dragging = false; ui(); } });
 $("#insp").addEventListener("input", e => {
   const k = e.target.dataset.rgp, o = cur(); if (!k || !o || o.type !== "rig") return;
   if (!dragging) { snap(); dragging = true; }
@@ -322,7 +339,8 @@ $("#insp").addEventListener("click", e => {
   const a = e.target.dataset.rg, o = cur(); if (!a || !o || o.type !== "rig") return;
   if (a === "edit") return open(o.rig);
   snap();
-  if (a === "zero") { if (PICK) { ensure(o, PICK.p); for (const n of ["a_", "mx_", "my_"]) setP(o, n + PICK.p, 0); } }
+  if (a === "whole") { PICK = null; return insp(), tlr(), draw && ui(); }
+  if (a === "zero") { if (PICK) { ensure(o, PICK.p); for (const n of ["a_", "mx_", "my_"]) setP(o, n + PICK.p, 0); setP(o, "sx_" + PICK.p, 1); setP(o, "sy_" + PICK.p, 1); } }
   else if (a === "del") { S.objs = S.objs.filter(x => x !== o); sel = null; }
   else {
     const k = "a_" + SP, from = ev(o, t)[k] || 0;

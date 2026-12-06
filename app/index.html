@@ -2224,10 +2224,13 @@ $("#stg").onclick=showSettings;
 })();
 
 /* ---------- update log ---------- */
-const APP_VER="1.16.5";
+const APP_VER="1.17.0";
 /* Newest first. To add an update: copy the top block, change v / date / title, and list what changed.
    t = "new" | "better" | "fix" */
 const UPDATES=[
+  {v:"1.17.0",date:"2026-12-06",title:"Squish merged rigs",items:[
+    {t:"new",x:"Squish merged rigs: select the whole rig (one blue outline) and Width, Height, Rotate and Squish change every picture together; click one picture and the same controls change only that part. Alt+click or Select whole rig goes back. Squish flattens or stretches while keeping volume. Select a picture inside a merged rig and drag Squish to flatten (squash) or stretch it, keeping its volume. Width and Height sliders give exact control. Pictures attached to it squish with it, and everything keyframes."}
+  ]},
   {v:"1.16.5",date:"2026-12-05",title:"Move rig parts with arrows",items:[
     {t:"new",x:"Drag any picture in a merged rig with the mouse, including the main body, and only that picture moves. Alt+drag moves the whole rig."},
     {t:"new",x:"Click a picture inside a merged rig and move it: drag it, drag the arrows around it, or press the arrow keys (Shift moves 10 px)."},

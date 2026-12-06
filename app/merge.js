@@ -97,7 +97,7 @@
           const im = await load(S.pimg[p.k]);
           const m = place(v).scaleSelf(sc).translateSelf(-r.cx, -r.cy), chain = [], seen = new Set();
           for (let q = p; q && !seen.has(q.id); q = r.parts.find(a => a.id === q.parent)) { seen.add(q.id); chain.unshift(q); }
-          for (const q of chain) m.translateSelf(v["mx_" + q.id] || 0, v["my_" + q.id] || 0).translateSelf(q.px, q.py).rotateSelf(v["a_" + q.id] || 0).translateSelf(-q.px, -q.py);
+          for (const q of chain) m.translateSelf(v["mx_" + q.id] || 0, v["my_" + q.id] || 0).translateSelf(q.px, q.py).rotateSelf(v["a_" + q.id] || 0).scaleSelf(v["sx_" + q.id] == null ? 1 : v["sx_" + q.id], v["sy_" + q.id] == null ? 1 : v["sy_" + q.id]).translateSelf(-q.px, -q.py);
           const joint = apply(m, p.px, p.py);
           m.translateSelf(p.x, p.y).scaleSelf(p.w / im.width, p.h / im.height);
           out.push({ o, im, m, alpha, name: r.parts.length > 1 ? p.name : r.name, from: o.id + ":" + p.id, up: p.parent ? o.id + ":" + p.parent : null, joint });
