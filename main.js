@@ -161,6 +161,106 @@ ipcMain.handle('ai-models', async (e, o) => {
 const prefFile = () => path.join(app.getPath('userData'), 'window-prefs.json');
 const readPrefs = () => { try { return JSON.parse(fs.readFileSync(prefFile(), 'utf8')); } catch { return {}; } };
 const writePrefs = (p) => { try { fs.mkdirSync(path.dirname(prefFile()), { recursive: true }); fs.writeFileSync(prefFile(), JSON.stringify(p)); } catch {} };
+
+// ---- AI Agent chat (v1.18.0): multi-turn, Gemini / Groq / OpenAI. Key is passed per request, never stored here. ----
+ipcMain.handle('ai-agent', async (e, o) => {
+  try {
+    o = o || {};
+    const provider = ['groq', 'openai'].includes(o.provider) ? o.provider : 'gemini', label = { gemini: 'Gemini', groq: 'Groq', openai: 'OpenAI' }[provider];
+    const key = String(o.key || '').trim(), model = String(o.model || '').trim().replace(/^models\//, '');
+    if (!key) return { ok: false, error: 'Add your ' + label + ' API key in the AI settings first.' };
+    if (!model) return { ok: false, error: 'Choose a model name in the AI settings first.' };
+    const msgs = (Array.isArray(o.messages) ? o.messages : []).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '') }));
+    if (!msgs.length) return { ok: false, error: 'Nothing to send.' };
+    const maxOut = Math.max(1024, Math.min(65000, +o.maxTokens || (provider === 'groq' ? 4096 : provider === 'openai' ? 12000 : 16000)));
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let res, body;
+      try {
+        if (provider === 'gemini') {
+          res = await aiFetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: String(o.system || '') }] },
+              contents: msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.4, maxOutputTokens: maxOut } })
+          });
+        } else {
+          const b = { model, messages: [{ role: 'system', content: String(o.system || '') }, ...msgs] };
+          if (provider === 'openai') b.max_completion_tokens = maxOut; else { b.max_tokens = maxOut; b.temperature = 0.4; if (/gpt-oss/i.test(model)) b.reasoning_effort = 'low'; }
+          if (attempt === 0) b.response_format = { type: 'json_object' };
+          res = await aiFetch(provider === 'openai' ? 'https://api.openai.com/v1/chat/completions' : 'https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(b)
+          });
+        }
+        body = await res.text();
+      } catch (err) { return { ok: false, error: err && err.name === 'AbortError' ? 'The AI took too long.' : 'Could not reach ' + label + ': ' + err.message }; }
+      if (!res.ok) {
+        if (res.status === 400 && attempt < 2 && /response_format|json/i.test(body)) continue;
+        return { ok: false, error: aiErr(label, res, body) };
+      }
+      let j; try { j = JSON.parse(body); } catch { return { ok: false, error: 'The AI sent back something unreadable.' }; }
+      if (provider === 'gemini') {
+        const c = j.candidates && j.candidates[0];
+        const text = c ? ((c.content && c.content.parts) || []).map(p => p.text || '').join('') : '';
+        return text ? { ok: true, text, finish: c.finishReason || '' } : { ok: false, error: 'Gemini returned nothing. Try rewording.' };
+      }
+      const c = j.choices && j.choices[0], text = c && c.message && c.message.content || '';
+      return text ? { ok: true, text, finish: c.finish_reason === 'length' ? 'MAX_TOKENS' : (c.finish_reason || '') } : { ok: false, error: label + ' returned an empty answer. Try again.' };
+    }
+    return { ok: false, error: 'The AI request failed.' };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+ipcMain.handle('ai-agent-models', async (e, o) => {
+  try {
+    const key = String((o && o.key) || '').trim();
+    if (!key) return { ok: false, error: 'Paste your API key first.' };
+    const res = await aiFetch('https://api.openai.com/v1/models', { headers: { Authorization: 'Bearer ' + key } }, 30000);
+    const body = await res.text(); if (!res.ok) return { ok: false, error: aiErr('OpenAI', res, body) };
+    return { ok: true, models: (JSON.parse(body).data || []).map(m => m.id).filter(n => /^(gpt|o\d)/i.test(n) && !/audio|realtime|tts|transcribe|image|embed|search|moderation|instruct|codex/i.test(n)).sort() };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+
+// ---- MCP server (v1.18.0): lets any MCP client (Claude Desktop, etc.) drive the open Country Motion project. ----
+// Off by default. Local only (127.0.0.1), needs the secret token in the URL, and rejects browser requests (Origin header).
+const MCP_PORT = 47821; let mcpSrv = null;
+async function mcpRender(js) { const w = BrowserWindow.getAllWindows()[0]; if (!w) throw new Error('No Country Motion window is open.'); return w.webContents.executeJavaScript(js, true); }
+function mcpStart(token) {
+  return new Promise((resolve) => {
+    const http = require('http');
+    if (mcpSrv) { try { mcpSrv.close(); } catch {} mcpSrv = null; }
+    if (!/^[A-Za-z0-9]{16,64}$/.test(token || '')) return resolve({ ok: false, error: 'Bad token.' });
+    const srv = http.createServer((req, res) => {
+      const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(obj === undefined ? '' : JSON.stringify(obj)); };
+      const host = String(req.headers.host || '');
+      if (req.headers.origin || !(host === '127.0.0.1:' + MCP_PORT || host === 'localhost:' + MCP_PORT)) return send(403, { error: 'forbidden' });
+      if (req.url !== '/mcp/' + token) return send(404, { error: 'not found' });
+      if (req.method !== 'POST') return send(405, { error: 'use POST' });
+      let data = ''; req.on('data', d => { data += d; if (data.length > 5e6) req.destroy(); });
+      req.on('end', async () => {
+        let m; try { m = JSON.parse(data); } catch { return send(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); }
+        if (m.id === undefined) return send(202);
+        const ok = (result) => send(200, { jsonrpc: '2.0', id: m.id, result }), bad = (code, message) => send(200, { jsonrpc: '2.0', id: m.id, error: { code, message } });
+        try {
+          if (m.method === 'initialize') return ok({ protocolVersion: (m.params && m.params.protocolVersion) || '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'country-motion', version: app.getVersion() } });
+          if (m.method === 'ping') return ok({});
+          if (m.method === 'tools/list') return ok({ tools: JSON.parse(await mcpRender('window.CMAgent ? window.CMAgent.manifestJSON() : "[]"')) });
+          if (m.method === 'tools/call') {
+            const p = m.params || {};
+            const out = await mcpRender('window.CMAgent.execJSON(' + JSON.stringify(JSON.stringify({ name: p.name, args: p.arguments || {} })) + ')');
+            return ok({ content: [{ type: 'text', text: String(out).slice(0, 60000) }] });
+          }
+          return bad(-32601, 'Method not found');
+        } catch (err) { return ok({ content: [{ type: 'text', text: 'Error: ' + (err && err.message || err) }], isError: true }); }
+      });
+    });
+    srv.on('error', (err) => resolve({ ok: false, error: err.code === 'EADDRINUSE' ? 'Port ' + MCP_PORT + ' is already in use.' : err.message }));
+    srv.listen(MCP_PORT, '127.0.0.1', () => { mcpSrv = srv; resolve({ ok: true, url: 'http://127.0.0.1:' + MCP_PORT + '/mcp/' + token }); });
+  });
+}
+ipcMain.handle('mcp-set', async (e, o) => {
+  if (o && o.on) return mcpStart(o.token);
+  if (mcpSrv) { try { mcpSrv.close(); } catch {} mcpSrv = null; }
+  return { ok: true };
+});
 ipcMain.handle('set-fullscreen', (e, on) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) w.setFullScreen(!!on); return !!on; });
 ipcMain.on('get-fullscreen', (e) => { const w = BrowserWindow.fromWebContents(e.sender); e.returnValue = !!(w && w.isFullScreen()); });
 ipcMain.on('quit', () => { app.quit(); });

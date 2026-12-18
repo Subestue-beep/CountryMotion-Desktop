@@ -203,6 +203,23 @@ html.lt header,html.lt aside,html.lt main,html.lt #tlw,html.lt #scb{box-shadow:0
 .sv .ph{background:#1a1a1a}
 .sv .nm{display:flex;flex-direction:column;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sv .nm small{color:#a8a8a8;font-weight:400;font-size:.82em;margin-top:2px}
+/* v1.18.0: saves as a thumbnail grid */
+.hsaves{width:min(1000px,100%)}
+#hlist{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));justify-content:stretch;gap:14px;max-height:min(68vh,700px);padding:6px 10px 12px}
+.hrow{position:relative}
+#home .hrow .hb.sv{width:100%;flex-direction:column;align-items:stretch;padding:8px;gap:8px;text-align:left}
+#hlist .sv img,#hlist .sv .ph{width:100%;height:auto;aspect-ratio:16/9;border-radius:10px}
+#hlist .sv .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px 2px}
+#home .hrow .hb.x{position:absolute;top:14px;right:14px;width:30px;height:30px;min-width:0;padding:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center}
+.kmenu{position:fixed;z-index:99999;min-width:210px;background:#1b1f26;color:#fff;border:1px solid #fff3;border-radius:10px;padding:6px;box-shadow:0 8px 28px #0008;font:13px/1.2 system-ui,Segoe UI,Arial,sans-serif}
+.kmenu h5{margin:6px 8px 4px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#9aa4b2}
+.kmenu button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:7px 10px;border-radius:6px;cursor:pointer;font:inherit}
+.kmenu button:hover{background:#2f6fed}
+.kmenu hr{border:0;border-top:1px solid #fff2;margin:5px 0}
+/* v1.18.0: 3D pet world */
+#hw3{position:absolute;inset:0;width:100%;height:100%;display:none;cursor:pointer}
+#home.p3 #hw3{display:block}
+#home.p3 #hbg,#home.p3 #hsky,#home.p3 #hball{display:none}
 #home .hb.x{width:auto;min-width:50px;flex:none;justify-content:center;padding:0 12px;font-size:1.25em;font-weight:700}
 #home .hb.x.c{background:#fff;color:#000;font-size:.9em;font-weight:800}
 #home .hb.x:hover{transform:translateX(0) scale(1.06)}
@@ -1799,8 +1816,46 @@ function VFXPANEL(o){
     if(null!=i.dataset.fxloop){snap();i.checked?o.spec.loop=1:delete o.spec.loop;ui()}});
   document.addEventListener("change",e=>{sn=0;const i=e.target;i.dataset&&"type"==i.dataset.mk&&i.closest("#insp")&&insp()})})();
 
+
+/* v1.18.1: right-click a keyframe for advanced animation options */
+(()=>{
+  const tl=document.getElementById("tli");if(!tl)return;
+  let menu=null;const close=()=>{menu&&menu.remove();menu=null};
+  const EASES=[["smooth","Smooth"],["linear","Linear"],["in","Ease in (start slow)"],["out","Ease out (end slow)"],["inout","Ease in-out"],["step","Instant (no smoothing)"]];
+  const setEase=(val,eyesOnly)=>{
+    const ks=selKeys().filter(([,k])=>!eyesOnly||"st" in k.v);
+    if(!ks.length){st("No eye keyframes in the selection.");return}
+    snap();ks.forEach(([,k])=>k.e=val);tlr();
+    st((val==="step"?"Instant":"Easing: "+val)+" set on "+ks.length+" key"+(ks.length==1?"":"s"))
+  };
+  tl.addEventListener("contextmenu",e=>{
+    const u=e.target.closest&&e.target.closest("u.k");if(!u)return;
+    e.preventDefault();close();
+    const id=+u.dataset.k;
+    if(!selK.has(id)){if(!e.ctrlKey&&!e.metaKey)selK.clear();selK.add(id);tlr()}
+    const n=selK.size,hasEye=selKeys().some(([,k])=>"st" in k.v);
+    menu=document.createElement("div");menu.className="kmenu";
+    menu.innerHTML=`<h5>${n} keyframe${n==1?"":"s"} selected</h5>`+
+      (hasEye?`<button data-i="eye">Make eye change instant</button><hr>`:"")+
+      `<h5>Animation style</h5>`+EASES.map(([v,n2])=>`<button data-e="${v}">${n2}</button>`).join("")+
+      `<hr><button data-i="del">Delete keyframes</button>`;
+    document.body.appendChild(menu);
+    const w=menu.offsetWidth,h=menu.offsetHeight;
+    menu.style.left=Math.min(e.clientX,innerWidth-w-6)+"px";menu.style.top=Math.max(6,Math.min(e.clientY,innerHeight-h-6))+"px";
+    menu.onclick=ev=>{
+      const b=ev.target.closest("button");if(!b)return;
+      if(b.dataset.e)setEase(b.dataset.e);
+      else if(b.dataset.i==="eye")setEase("step",true);
+      else if(b.dataset.i==="del"){snap();selKeys().forEach(([o,k])=>{const i=o.keys.indexOf(k);i>=0&&o.keys.splice(i,1)});selK.clear();ui(1)}
+      close()
+    }
+  });
+  addEventListener("pointerdown",e=>{menu&&!menu.contains(e.target)&&close()},true);
+  addEventListener("keydown",e=>{e.key==="Escape"&&close()});
+  addEventListener("blur",close)
+})();
 </script><div id="home">
-<div id="hbgw"><canvas id="hbg" aria-hidden="true"></canvas><div id="hsky" aria-hidden="true"><div class="cl" style="--w:260px;--o:0.92;--y:40px;--d:150s;--dl:-20s"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M30 70a24 24 0 0 1 2-47 30 30 0 0 1 55-8 34 34 0 0 1 60 9 22 22 0 0 1 35 17 20 20 0 0 1-8 29z"/></svg></div><div class="cl" style="--w:180px;--o:0.8;--y:120px;--d:190s;--dl:-95s"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M30 70a24 24 0 0 1 2-47 30 30 0 0 1 55-8 34 34 0 0 1 60 9 22 22 0 0 1 35 17 20 20 0 0 1-8 29z"/></svg></div><div class="cl" style="--w:320px;--o:0.88;--y:10px;--d:230s;--dl:-150s"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M30 70a24 24 0 0 1 2-47 30 30 0 0 1 55-8 34 34 0 0 1 60 9 22 22 0 0 1 35 17 20 20 0 0 1-8 29z"/></svg></div><div class="cl" style="--w:150px;--o:0.7;--y:200px;--d:170s;--dl:-60s"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M30 70a24 24 0 0 1 2-47 30 30 0 0 1 55-8 34 34 0 0 1 60 9 22 22 0 0 1 35 17 20 20 0 0 1-8 29z"/></svg></div><div class="cl" style="--w:230px;--o:0.85;--y:80px;--d:210s;--dl:-130s"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M30 70a24 24 0 0 1 2-47 30 30 0 0 1 55-8 34 34 0 0 1 60 9 22 22 0 0 1 35 17 20 20 0 0 1-8 29z"/></svg></div><i class="mote" style="--s:3px;--x:48%;--y:62%;--d:9s;--dl:-0s"></i><i class="mote" style="--s:2px;--x:58%;--y:70%;--d:11s;--dl:-3s"></i><i class="mote" style="--s:3px;--x:66%;--y:58%;--d:10s;--dl:-6s"></i><i class="mote" style="--s:2px;--x:74%;--y:74%;--d:12s;--dl:-2s"></i><i class="mote" style="--s:3px;--x:84%;--y:64%;--d:9s;--dl:-7s"></i><i class="mote" style="--s:2px;--x:54%;--y:80%;--d:13s;--dl:-5s"></i><i class="mote" style="--s:2px;--x:90%;--y:72%;--d:11s;--dl:-1s"></i></div><canvas id="hshow" aria-hidden="true"></canvas><div id="hshade"></div></div>
+<div id="hbgw"><canvas id="hbg" aria-hidden="true"></canvas><canvas id="hw3" aria-hidden="true"></canvas><div id="hsky" aria-hidden="true"><div class="cl" style="--w:260px;--o:0.92;--y:40px;--d:150s;--dl:-20s"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M30 70a24 24 0 0 1 2-47 30 30 0 0 1 55-8 34 34 0 0 1 60 9 22 22 0 0 1 35 17 20 20 0 0 1-8 29z"/></svg></div><div class="cl" style="--w:180px;--o:0.8;--y:120px;--d:190s;--dl:-95s"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M30 70a24 24 0 0 1 2-47 30 30 0 0 1 55-8 34 34 0 0 1 60 9 22 22 0 0 1 35 17 20 20 0 0 1-8 29z"/></svg></div><div class="cl" style="--w:320px;--o:0.88;--y:10px;--d:230s;--dl:-150s"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M30 70a24 24 0 0 1 2-47 30 30 0 0 1 55-8 34 34 0 0 1 60 9 22 22 0 0 1 35 17 20 20 0 0 1-8 29z"/></svg></div><div class="cl" style="--w:150px;--o:0.7;--y:200px;--d:170s;--dl:-60s"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M30 70a24 24 0 0 1 2-47 30 30 0 0 1 55-8 34 34 0 0 1 60 9 22 22 0 0 1 35 17 20 20 0 0 1-8 29z"/></svg></div><div class="cl" style="--w:230px;--o:0.85;--y:80px;--d:210s;--dl:-130s"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M30 70a24 24 0 0 1 2-47 30 30 0 0 1 55-8 34 34 0 0 1 60 9 22 22 0 0 1 35 17 20 20 0 0 1-8 29z"/></svg></div><i class="mote" style="--s:3px;--x:48%;--y:62%;--d:9s;--dl:-0s"></i><i class="mote" style="--s:2px;--x:58%;--y:70%;--d:11s;--dl:-3s"></i><i class="mote" style="--s:3px;--x:66%;--y:58%;--d:10s;--dl:-6s"></i><i class="mote" style="--s:2px;--x:74%;--y:74%;--d:12s;--dl:-2s"></i><i class="mote" style="--s:3px;--x:84%;--y:64%;--d:9s;--dl:-7s"></i><i class="mote" style="--s:2px;--x:54%;--y:80%;--d:13s;--dl:-5s"></i><i class="mote" style="--s:2px;--x:90%;--y:72%;--d:11s;--dl:-1s"></i></div><canvas id="hshow" aria-hidden="true"></canvas><div id="hshade"></div></div>
 <div id="hstage"><canvas id="hball" role="img" aria-label="A countryball whose eyes follow your mouse"></canvas></div>
 
 <nav id="hpanel" aria-label="Home menu">
@@ -1963,8 +2018,109 @@ function paintBg(){
     }else{x.scale(2,2);BGF[0](x)}                               /* the app's own sunny meadow */
   }catch{}
 }
+
+/* ---------- 3D pet + 3D world (v1.18.0) ---------- */
+var FAIL3=false,T3tex=null,W3=null,WDIRTY=true,EYE3=null,lastSt3=-1;
+const W3P={
+  farm:{sky:"#5fb4f5",hor:"#d9f0ff",gnd:"#7cc74a",hill:"#5fae3c",trees:10,hills:6,barn:true,fence:true,kind:"round"},
+  meadow:{sky:"#6cc0ff",hor:"#e8f7ff",gnd:"#86d156",hill:"#6cbf4a",trees:6,hills:3,barn:false,fence:false,kind:"round"},
+  desert:{sky:"#67b5e8",hor:"#ffe9c4",gnd:"#e8c27a",hill:"#d9a85c",trees:6,hills:4,barn:false,fence:false,kind:"cactus"},
+  snow:{sky:"#9cc3e6",hor:"#f2f7fb",gnd:"#f4f8fc",hill:"#dfe9f3",trees:9,hills:4,barn:false,fence:false,kind:"pine"},
+  night:{sky:"#0b1233",hor:"#2b3a73",gnd:"#2f5d3a",hill:"#20462c",trees:7,hills:5,barn:false,fence:false,kind:"pine",night:true}
+};
+function w3cfg(){const n=SET.hw||"farm";return n==="custom"?Object.assign({},W3P.farm,SET.hwc||{}):(W3P[n]||W3P.farm)}
+function w3dispose(o){o.traverse(m=>{m.geometry&&m.geometry.dispose();if(m.material){(Array.isArray(m.material)?m.material:[m.material]).forEach(t=>{t.map&&t.map.dispose();t.dispose()})}})}
+function w3build(){
+  const c=w3cfg(),g=new THREE.Group();let sd=7;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
+  const M=(col)=>new THREE.MeshLambertMaterial({color:col});
+  const sk=document.createElement("canvas");sk.width=4;sk.height=256;const sx=sk.getContext("2d"),gr=sx.createLinearGradient(0,0,0,256);
+  gr.addColorStop(0,c.sky);gr.addColorStop(.5,c.hor);gr.addColorStop(1,c.hor);sx.fillStyle=gr;sx.fillRect(0,0,4,256);
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(70,24,16),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sk),side:THREE.BackSide,fog:false,depthWrite:false})));
+  const gd=new THREE.Mesh(new THREE.CircleGeometry(60,48),M(c.gnd));gd.rotation.x=-Math.PI/2;g.add(gd);
+  const hc=new THREE.Color(c.hill),hz=new THREE.Color(c.hor);
+  for(let i=0;i<(c.hills|0);i++){
+    const z=-12-rnd()*22,m=new THREE.Mesh(new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2),M(hc.clone().lerp(hz,Math.min(.6,(-z-10)/60))));
+    m.scale.set(5+rnd()*5,1.6+rnd()*2.2,4+rnd()*3);m.position.set(-24+rnd()*48,0,z);g.add(m)
+  }
+  const tree=(x,z,k)=>{
+    const t=new THREE.Group(),h=.8+rnd()*.6;
+    if(k==="cactus"){t.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(.22,.26,2*h+.4,10),M("#4f9a45")),{position:new THREE.Vector3(0,h+.2,0)}));
+      const a=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.7,8),M("#4f9a45"));a.position.set(.4,h+.3,0);t.add(a);
+      const b=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.5,8),M("#4f9a45"));b.position.set(-.4,h,0);t.add(b)}
+    else{const tr=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,h,8),M("#7a5230"));tr.position.y=h/2;t.add(tr);
+      if(k==="pine"){const col=c.night?"#1f5a3a":"#2f7d4a";for(let j=0;j<3;j++){const cn=new THREE.Mesh(new THREE.ConeGeometry(.8-j*.2,.9,10),M(c.gnd==="#f4f8fc"||c.hor==="#f2f7fb"?"#e9f1f8":col));cn.position.y=h+.2+j*.55;t.add(cn)}}
+      else{const f=new THREE.Mesh(new THREE.SphereGeometry(.85,14,10),M("#3e9a3e"));f.position.y=h+.7;t.add(f)}}
+    t.position.set(x,0,z);t.scale.setScalar(.9+rnd()*.7);g.add(t)};
+  for(let i=0;i<(c.trees|0);i++){let x,z,n=0;do{x=-16+rnd()*32;z=-14+rnd()*14;n++}while(n<20&&((z>-4&&x>-2&&x<5)||z>-1.5));tree(x,z,c.kind)}
+  if(c.barn){const b=new THREE.Group(),w=new THREE.Mesh(new THREE.BoxGeometry(3,2,2.6),M("#b83a2e"));w.position.y=1;b.add(w);
+    const sh=new THREE.Shape();sh.moveTo(-1.8,0);sh.lineTo(1.8,0);sh.lineTo(0,1.2);sh.closePath();const rg=new THREE.ExtrudeGeometry(sh,{depth:3,bevelEnabled:false});rg.translate(0,0,-1.5);const r=new THREE.Mesh(rg,M("#d8d8d8"));r.position.y=2;b.add(r);
+    const d=new THREE.Mesh(new THREE.BoxGeometry(.9,1.3,.05),M("#f2e9d8"));d.position.set(0,.65,1.31);b.add(d);b.position.set(6,0,-10);b.rotation.y=-.35;g.add(b)}
+  if(c.fence){for(let i=0;i<9;i++){const p=new THREE.Mesh(new THREE.BoxGeometry(.12,.8,.12),M("#8a6a44"));p.position.set(3.8+i*.8,.4,-4.5);g.add(p)}
+    for(const y of[.35,.65]){const r=new THREE.Mesh(new THREE.BoxGeometry(6.6,.07,.07),M("#a07d52"));r.position.set(3.8+3.2,y,-4.5);g.add(r)}}
+  if(c.night){const pts=[];for(let i=0;i<450;i++){const a=rnd()*Math.PI*2,e=.1+rnd()*1.3,r=65;pts.push(Math.cos(a)*Math.cos(e)*r,Math.sin(e)*r,Math.sin(a)*Math.cos(e)*r)}
+    const sg=new THREE.BufferGeometry();sg.setAttribute("position",new THREE.Float32BufferAttribute(pts,3));g.add(new THREE.Points(sg,new THREE.PointsMaterial({color:"#ffffff",size:.9,fog:false})));
+    const mo=new THREE.Mesh(new THREE.SphereGeometry(3,16,12),new THREE.MeshBasicMaterial({color:"#fff6d0",fog:false}));mo.position.set(18,32,-55);g.add(mo)}
+  const day=!c.night;
+  g.add(new THREE.HemisphereLight(day?c.sky:"#6c7fd0",c.gnd,day?1:.55));
+  const dl=new THREE.DirectionalLight(day?"#ffffff":"#9db4ff",day?.85:.45);dl.position.set(5,10,7);g.add(dl);
+  W3.scene.fog=new THREE.Fog(c.hor,22,75);
+  return g
+}
+function w3init(){
+  const cvs=q("#hw3"),R=new THREE.WebGLRenderer({canvas:cvs,antialias:true,alpha:false});R.setPixelRatio(1);
+  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,1,.1,200);cam.position.set(0,1.7,6.2);cam.lookAt(0,1,0);
+  W3={R,scene,cam,cvs,world:null,ball:null,body:null,sph:null,shadow:null,stage:q("#hstage")};
+  const ball=new THREE.Group(),body=new THREE.Group();ball.add(body);
+  const sph=new THREE.Mesh(new THREE.SphereGeometry(1,40,28),new THREE.MeshLambertMaterial({color:"#ffffff"}));body.add(sph);
+  body.add(new THREE.Mesh(new THREE.SphereGeometry(1.04,32,20),new THREE.MeshBasicMaterial({color:1118481,side:THREE.BackSide})));
+  EYE3=[0,7].map(st=>{const c=document.createElement("canvas");c.width=512;c.height=256;const x=c.getContext("2d");x.translate(256,128+7*3.657);x.scale(3.657,3.657);
+    const v={sx:1,sy:1,ex:0,ey:-.1,es:1,st};for(const m of[-1,1]){x.save();x.translate(m*70*.34,0);try{eye2(x,v,14,m)}catch{}x.restore()}
+    return new THREE.CanvasTexture(c)});
+  const eyes=new THREE.Mesh(new THREE.PlaneGeometry(2,1),new THREE.MeshBasicMaterial({map:EYE3[0],transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+  eyes.position.z=1.03;body.add(eyes);
+  const sc=document.createElement("canvas");sc.width=sc.height=128;const sx=sc.getContext("2d"),gr=sx.createRadialGradient(64,64,4,64,64,62);gr.addColorStop(0,"rgba(0,0,0,.45)");gr.addColorStop(1,"rgba(0,0,0,0)");sx.fillStyle=gr;sx.fillRect(0,0,128,128);
+  const sh=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.02;
+  scene.add(ball,sh);Object.assign(W3,{ball,body,sph,shadow:sh,eyes});
+  cvs.addEventListener("pointerdown",()=>{hop()})
+}
+function w3tex(){
+  if(T3tex)return T3tex;
+  const c=document.createElement("canvas");c.width=1024;c.height=512;const x=c.getContext("2d");
+  const f=ballImg?["Custom","Custom","img",ballImg,"crop"]:FL[flagIdx];
+  if(!f||(f[2]==="img"&&f[3]&&f[3].complete===false))return null;
+  try{for(const cx of[256,768]){x.save();x.translate(cx,256);x.beginPath();x.rect(-256,-256,512,512);x.clip();x.scale(256,256);flag(x,f);x.restore()}}catch{return null}
+  T3tex=new THREE.CanvasTexture(c);T3tex.anisotropy=4;return T3tex
+}
+function frame3(now,dt){
+  if(!W3){try{w3init()}catch(err){console.warn("3D pet unavailable:",err);FAIL3=true;applyMode();return}}
+  const {R,scene,cam,cvs}=W3,dpr=Math.min(2,devicePixelRatio||1),W=Math.max(2,Math.round(cvs.clientWidth*dpr)),H=Math.max(2,Math.round(cvs.clientHeight*dpr));
+  if(cvs.width!==W||cvs.height!==H){R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()}
+  if(WDIRTY){WDIRTY=false;if(W3.world){scene.remove(W3.world);w3dispose(W3.world)}W3.world=w3build();scene.add(W3.world)}
+  const t=w3tex();if(t&&W3.sph.material.map!==t){W3.sph.material.map=t;W3.sph.material.color.set("#ffffff");W3.sph.material.needsUpdate=true}
+  const sr=W3.stage.getBoundingClientRect(),halfW=6.2*Math.tan(19*Math.PI/180)*cam.aspect,bx=(((sr.left+sr.width/2)/innerWidth)*2-1)*halfW;
+  /* eyes follow the mouse over buttons, otherwise drift (same as the 2D pet) */
+  const v=new THREE.Vector3(bx,1,0).project(cam),px=(v.x+1)/2*cvs.clientWidth,py=(1-v.y)/2*cvs.clientHeight;
+  let tx,ty;
+  if(overBtn){const dx=mx-px,dy=my-py,dist=Math.hypot(dx,dy)||1,m=clamp(dist/260,0,1);tx=dx/dist*.27*m;ty=-.1+dy/dist*.15*m}
+  else{const s=now/1000;tx=Math.sin(s*.6)*.05;ty=-.1+Math.sin(s*.43+1)*.03}
+  const k=1-Math.exp(-dt*(overBtn?14:5));ex+=(tx-ex)*k;ey+=(ty-ey)*k;
+  if(now>blinkAt){blinkUntil=now+130;blinkAt=now+2300+Math.random()*3300}
+  const st=now<blinkUntil?1:0;if(st!==lastSt3){lastSt3=st;W3.eyes.material.map=EYE3[st];W3.eyes.material.needsUpdate=true}
+  let sx=1,sy=1,lift=0;
+  if(!reduce){const s=now/1000,br=Math.sin(s*2.1);sy+=br*.018;sx-=br*.012;lift=Math.sin(s*1.05)*.04}
+  let air=0;
+  if(hopT>=0){const p=(now-hopT)/580;
+    if(p>=1&&!landed){landed=true;if(sndOK())playLand()}
+    if(p>=1.35)hopT=-1;
+    else if(p<1){const h=Math.sin(Math.PI*p);lift+=h*.9;air=h;sy+=h*.09;sx-=h*.06}
+    else{const w=Math.sin((p-1)/.35*Math.PI);sy-=w*.13;sx+=w*.1}}
+  W3.ball.position.set(bx,sy+lift,0);W3.ball.scale.set(sx,sy,sx);
+  W3.body.rotation.y=ex*1.7;W3.body.rotation.x=(ey+.1)*1.3;
+  W3.shadow.position.x=bx;W3.shadow.scale.setScalar(1-air*.35);
+  R.render(scene,cam)
+}
 async function refresh(){
-  resolveFlag();ballImg=null;bgImg=null;
+  resolveFlag();T3tex=null;ballImg=null;bgImg=null;
   try{if(SET.hfm==="custom"){const u=await KV.get("ball");if(u)ballImg=await loadImg(u)}}catch{}
   try{if(SET.hbm==="custom"){const u=await KV.get("bg");if(u)bgImg=await loadImg(u)}}catch{}
   paintBg();applyMode()
@@ -2001,6 +2157,7 @@ function frame(now){
   raf=requestAnimationFrame(frame);
   const dt=Math.min(.05,(now-last)/1000);last=now;
   if(showOn()){showFrame(now);return}
+  if(p3On()){frame3(now,dt);return}
 
   const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),W2=Math.max(2,Math.round(r.width*d)),H2=Math.max(2,Math.round(r.height*d));
   if(cv.width!==W2||cv.height!==H2){cv.width=W2;cv.height=H2}
@@ -2044,7 +2201,8 @@ function frame(now){
 const sc=q("#hshow"),SHOW_SECS=20;let SH=null,SPR={};
 const showOn=()=>SET.hmode==="showcase";
 function shReset(){SH=null;SPR={}}
-function applyMode(){home.classList.toggle("show",showOn());shReset()}
+function p3On(){return !!SET.h3d&&!showOn()&&!FAIL3}
+function applyMode(){home.classList.toggle("show",showOn());home.classList.toggle("p3",p3On());shReset()}
 function shSprite(i){                                     /* one pre-drawn picture per ball, so each frame only moves and turns it */
   if(SPR[i])return SPR[i];
   const z=320,c=document.createElement("canvas");c.width=c.height=z;
@@ -2132,7 +2290,7 @@ const leave=()=>new Promise(res=>{home.classList.add("leaving");setTimeout(res,2
   d.onUpdateAvailable(show);d.getPendingUpdate&&d.getPendingUpdate().then(show).catch(()=>{})})();
 home.addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b)return;
-  ripple(b,e);hop();
+  ripple(b,e);
   const d=b.dataset;
   if(d.a==="doupdate"){window.desktop&&window.desktop.installUpdate();return}
   if(d.a==="new")return scene("new");
@@ -2182,18 +2340,30 @@ function settingsUI(){
 <div class=r><button id=hsb>Upload ball image</button><button id=hsg>Upload background</button></div>
 <div class=r${custom||cbg?"":" hidden"} id=hsrow><button id=hsbr${custom?"":" hidden"}>Use the flag</button><button id=hsgr${cbg?"":" hidden"}>Default background</button></div>
 <div class=r style="align-items:center"><span class=h style="min-width:78px">Menu music</span><input type=range id=hsv min=0 max=100 step=1 value="${Math.round(musicVol()*100)}" style="flex:1;min-width:0"><span class=h id=hsvl style="min-width:34px;text-align:right">${Math.round(musicVol()*100)}%</span></div>
+<div class=r style="align-items:center"><span class=h style="min-width:78px">Pet style</span><select id=hs3 style="flex:1;min-width:0"><option value=0${SET.h3d?"":" selected"}>2D (flat ball)</option><option value=1${SET.h3d?" selected":""}>3D (ball in a 3D world)</option></select></div>
+<div id=hs3o${SET.h3d?"":" hidden"}>
+<div class=r style="align-items:center"><span class=h style="min-width:78px">3D world</span><select id=hsw style="flex:1;min-width:0">${[["farm","Hilly farm"],["meadow","Meadow"],["desert","Desert"],["snow","Snow"],["night","Night"],["custom","Custom (build your own)"]].map(([k,n])=>`<option value=${k}${(SET.hw||"farm")===k?" selected":""}>${n}</option>`).join("")}</select></div>
+<div id=hswc${(SET.hw||"farm")==="custom"?"":" hidden"}>${(()=>{const c=w3cfg();return`<div class=r style="align-items:center"><span class=h>Sky</span><input type=color data-w=sky value="${c.sky}"><span class=h>Horizon</span><input type=color data-w=hor value="${c.hor}"><span class=h>Ground</span><input type=color data-w=gnd value="${c.gnd}"><span class=h>Hills</span><input type=color data-w=hill value="${c.hill}"></div>
+<div class=r style="align-items:center"><span class=h style="min-width:78px">Hills</span><input type=range data-w=hills min=0 max=8 step=1 value="${c.hills}" style="flex:1;min-width:0"></div>
+<div class=r style="align-items:center"><span class=h style="min-width:78px">Plants</span><input type=range data-w=trees min=0 max=30 step=1 value="${c.trees}" style="flex:1;min-width:0"><select data-w=kind><option value=round${c.kind==="round"?" selected":""}>Trees</option><option value=pine${c.kind==="pine"?" selected":""}>Pines</option><option value=cactus${c.kind==="cactus"?" selected":""}>Cacti</option></select></div>
+<div class=r><label style="display:flex;gap:6px;align-items:center"><input type=checkbox data-w=barn${c.barn?" checked":""}> Barn</label><label style="display:flex;gap:6px;align-items:center"><input type=checkbox data-w=fence${c.fence?" checked":""}> Fence</label><label style="display:flex;gap:6px;align-items:center"><input type=checkbox data-w=night${c.night?" checked":""}> Night</label></div>`})()}</div>
+</div>
 <label style="display:flex;gap:8px;align-items:center"><input type=checkbox id=hss${SET.hsn===false?"":" checked"}> Button click &amp; hover sounds</label>
 <p class=h id=hsm>PNG, WebP, JPG, GIF, SVG and AVIF all work. Saved on this computer.</p>`;
   box.firstElementChild.after(sec);
   const us=document.createElement("div");us.id="usec";us.innerHTML=`<h4>About</h4><div class=r><button id=hsu>Update log</button>${window.desktop&&window.desktop.checkForUpdates?"<button id=hsc>Check for updates</button>":""}</div><p class=h>Country Motion v${APP_VER}</p>`;sec.after(us);us.querySelector("#hsu").onclick=()=>showUpdates();const hsc=us.querySelector("#hsc");if(hsc)hsc.onclick=()=>window.desktop.checkForUpdates();
   const sync=()=>{$s("#hsrow").hidden=$s("#hsbr").hidden&&$s("#hsgr").hidden},msg=t=>{const m=sec.querySelector("#hsm");m&&(m.textContent=t)},$s=s=>sec.querySelector(s);
   $s("#hsk").onchange=e=>{SET.hmode=e.target.value;saveSet();applyMode();msg(showOn()?"Showcase on: every countryball, including the ones you uploaded, drifts down slowly.":"Pet background on.")};
-  $s("#hsf").onchange=async e=>{SET.hf=e.target.value;SET.hfm="flag";saveSet();await refresh();$s("#hsbr").hidden=true;sync();hop()};
+  $s("#hsf").onchange=async e=>{SET.hf=e.target.value;SET.hfm="flag";saveSet();await refresh();$s("#hsbr").hidden=true;sync()};
   $s("#hsb").onclick=()=>pick(async f=>{try{const u=await shrink(f,640,"image/png");await KV.set("ball",u);SET.hfm="custom";saveSet();await refresh();$s("#hsbr").hidden=false;sync();msg("Ball image updated.");hop()}catch(err){msg(err.message)}});
   $s("#hsbr").onclick=async()=>{SET.hfm="flag";saveSet();await refresh();$s("#hsbr").hidden=true;sync();msg("Back to the flag.")};
   $s("#hsg").onclick=()=>pick(async f=>{try{const u=await shrink(f,1920,"image/webp",.9);await KV.set("bg",u);SET.hbm="custom";saveSet();await refresh();$s("#hsgr").hidden=false;sync();msg("Background updated.")}catch(err){msg(err.message)}});
   $s("#hsgr").onclick=async()=>{SET.hbm="default";saveSet();await refresh();$s("#hsgr").hidden=true;sync();msg("Default background restored.")};
   $s("#hss").onchange=e=>{SET.hsn=e.target.checked;saveSet()};
+  $s("#hs3").onchange=e=>{SET.h3d=e.target.value==="1";saveSet();$s("#hs3o").hidden=!SET.h3d;applyMode();WDIRTY=true;msg(SET.h3d?"3D pet on. Pick a world below.":"2D pet on.")};
+  $s("#hsw").onchange=e=>{SET.hw=e.target.value;if(SET.hw==="custom"&&!SET.hwc)SET.hwc=Object.assign({},W3P.farm);saveSet();WDIRTY=true;$s("#hswc").hidden=SET.hw!=="custom"};
+  const wc=$s("#hswc"),wread=()=>{const o={};wc.querySelectorAll("[data-w]").forEach(i=>{o[i.dataset.w]=i.type==="checkbox"?i.checked:i.type==="range"?+i.value:i.value});SET.hwc=o;WDIRTY=true};
+  wc.addEventListener("input",wread);wc.addEventListener("change",()=>{wread();saveSet()});
   $s("#hsv").oninput=e=>{SET.hmv=Number(e.target.value);$s("#hsvl").textContent=SET.hmv+"%";applyMusicVol()};
   $s("#hsv").onchange=saveSet
 }
@@ -2224,10 +2394,19 @@ $("#stg").onclick=showSettings;
 })();
 
 /* ---------- update log ---------- */
-const APP_VER="1.17.0";
+const APP_VER="1.18.0";
 /* Newest first. To add an update: copy the top block, change v / date / title, and list what changed.
    t = "new" | "better" | "fix" */
 const UPDATES=[
+  {v:"1.18.0",date:"2026-12-18",title:"Grid saves, 3D pet and 3D worlds",items:[
+    {t:"better",x:"Your animations are now a grid of big thumbnails with the project name under each one, instead of a long scrolling list."},
+    {t:"fix",x:"Clicking buttons in the menu no longer makes the countryball jump. It still jumps when you click the ball itself."},
+    {t:"new",x:"Settings > Home screen > Pet style: switch the menu pet to 3D. The ball lives in a 3D world, looks at your mouse and hops when clicked."},
+    {t:"new",x:"3D worlds: Hilly farm, Meadow, Desert, Snow, Night, or Custom, where you pick the colours, hills, trees, cacti, barn, fence and night sky."},
+    {t:"new",x:"Keyframe right-click menu: select keys (Ctrl+click for several), right-click, then Make eye change instant, pick an animation style (Smooth, Linear, Ease in, Ease out, Ease in-out, Instant) or delete. Works for 2D and 3D."},
+    {t:"new",x:"AI Agent: the AI button now opens a movable, resizable chat window with chat history. It says what it will do, lists every command it runs live (set_key, set_ease, generate_scene, ...), then tells you when it is finished. Works with Gemini, Groq or OpenAI API keys. Undo reverts anything it did."},
+    {t:"new",x:"MCP: turn on Settings (gear) > MCP in the AI Agent window and other AI apps such as Claude Desktop can control your open project through the same commands. Local only, protected by a secret link."}
+  ]},
   {v:"1.17.0",date:"2026-12-06",title:"Squish merged rigs",items:[
     {t:"new",x:"Squish merged rigs: select the whole rig (one blue outline) and Width, Height, Rotate and Squish change every picture together; click one picture and the same controls change only that part. Alt+click or Select whole rig goes back. Squish flattens or stretches while keeping volume. Select a picture inside a merged rig and drag Squish to flatten (squash) or stretch it, keeping its volume. Width and Height sliders give exact control. Pictures attached to it squish with it, and everything keyframes."}
   ]},
@@ -3597,10 +3776,321 @@ DIRECTION RULES:
   }
 
   /* exposed for testing */
-  window.CM_AI_T = { buildScene, buildProject, exportScene, parseAI, repairJSON, sysPrompt, userPrompt, flagIndex };
+  window.CM_AI_T = { buildScene, buildProject, exportScene, parseAI, repairJSON, sysPrompt, userPrompt, flagIndex, apply };
   document.getElementById('aib') && (document.getElementById('aib').onclick = open);
 })();
 
+</script>
+<style id="ag-css">
+#agp{position:fixed;z-index:95;right:20px;bottom:20px;width:420px;height:560px;min-width:320px;min-height:200px;max-width:96vw;max-height:94vh;display:flex;flex-direction:column;background:var(--p);color:var(--tx);border:1px solid #fff3;border-radius:14px;box-shadow:0 14px 44px #000a;overflow:hidden;resize:both;font-size:13.5px}
+#agp[hidden]{display:none!important}
+#agp.min{height:auto!important;min-height:0;resize:none}
+#agp.min .agbody,#agp.min .agin{display:none}
+#agp .agh{display:flex;align-items:center;gap:4px;padding:8px 8px 8px 12px;background:var(--p2);cursor:move;user-select:none;touch-action:none;flex:none}
+#agp .agh b{flex:1;font-size:14px}
+#agp .agh button{background:none;border:0;color:var(--tx);cursor:pointer;font-size:15px;padding:3px 7px;border-radius:6px}
+#agp .agh button:hover{background:#fff2}
+#agp .agbody{position:relative;flex:1;min-height:0;display:flex}
+#agMsgs{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:9px;scrollbar-width:thin}
+#agMsgs .m{max-width:92%;padding:8px 11px;border-radius:12px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+#agMsgs .u{align-self:flex-end;background:var(--ac);color:#06202f;border-bottom-right-radius:3px}
+#agMsgs .a{align-self:flex-start;background:var(--p2);border-bottom-left-radius:3px}
+#agMsgs .f{align-self:flex-start;background:#1f3d2b;color:#b9f3c7;border-bottom-left-radius:3px}
+#agMsgs .e{align-self:flex-start;background:#4a2326;color:#ffb4b4}
+#agMsgs .s{align-self:stretch;max-width:100%;background:#0003;border:1px solid #fff2;font:12px/1.45 ui-monospace,Consolas,monospace;padding:6px 9px}
+#agMsgs .s div{display:flex;gap:6px;align-items:baseline}
+#agMsgs .s i{font-style:normal;flex:none;width:14px;text-align:center}
+#agMsgs .s .run i{animation:agspin 1s linear infinite;display:inline-block}
+#agMsgs .s .ok i{color:#6be28b}#agMsgs .s .err i{color:#ff8a8a}
+#agMsgs .s small{display:block;color:var(--mu);white-space:pre-wrap;word-break:break-word}
+#agMsgs .s .lb{flex:1;min-width:0;word-break:break-word}
+@keyframes agspin{to{transform:rotate(360deg)}}
+#agMsgs .empty{margin:auto;text-align:center;color:var(--mu);padding:12px;line-height:1.5}
+#agMsgs .empty button{margin:3px;font-size:12px;padding:4px 9px;border-radius:99px;background:var(--p2);color:var(--tx);border:1px solid #fff2;cursor:pointer}
+#agp .ov{position:absolute;inset:0;background:var(--p);overflow-y:auto;padding:10px 12px;z-index:2}
+#agp .ov[hidden]{display:none}
+#agp .ov h4{margin:4px 0 8px;font-size:13px}
+#agp .ov label{display:block;font-size:12px;color:var(--mu);margin-top:8px}
+#agp .ov input[type=text],#agp .ov input[type=password],#agp .ov select{width:100%;box-sizing:border-box}
+#agp .ov .r{display:flex;gap:6px;align-items:center;margin:5px 0;flex-wrap:wrap}
+#agp .ov .r>input{flex:1;min-width:0}
+#agp .ov .note{color:var(--mu);font-size:11.5px;line-height:1.4;margin:6px 0}
+#agp .ov pre{background:#0004;padding:7px;border-radius:7px;font-size:11px;white-space:pre-wrap;word-break:break-all;margin:5px 0}
+#agp .hi{display:flex;gap:6px;align-items:center;padding:7px 9px;border-radius:8px;background:var(--p2);margin:5px 0;cursor:pointer}
+#agp .hi:hover{outline:1px solid var(--ac)}
+#agp .hi span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#agp .hi small{color:var(--mu)}
+#agp .hi button{background:none;border:0;color:var(--mu);cursor:pointer}
+#agp .agin{display:flex;gap:6px;padding:8px;border-top:1px solid #fff2;flex:none;align-items:flex-end}
+#agp .agin textarea{flex:1;resize:none;min-height:38px;max-height:120px;box-sizing:border-box;font-size:13.5px}
+#agp .agin button{height:38px}
+</style>
+<div id="agp" hidden role="dialog" aria-label="AI Agent">
+  <div class="agh" id="agHead"><b>&#10024; AI Agent</b><button id="agHist" title="Chat history">&#9776;</button><button id="agNew" title="New chat">&#65291;</button><button id="agSet" title="Settings">&#9881;</button><button id="agMin" title="Minimize">&#8211;</button><button id="agX" title="Close">&#10005;</button></div>
+  <div class="agbody">
+    <div id="agMsgs"></div>
+    <div class="ov" id="agHistP" hidden><h4>Chat history</h4><div id="agHistL"></div></div>
+    <div class="ov" id="agSetP" hidden>
+      <h4>AI provider</h4>
+      <select id="agProv"><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openai">OpenAI</option></select>
+      <label>API key</label>
+      <div class="r"><input id="agKey" type="password" autocomplete="off" spellcheck="false" placeholder="API key"><button id="agShow" type="button">Show</button><button id="agGet" type="button">Get key</button></div>
+      <label>Model</label>
+      <div class="r"><input id="agModel" type="text" list="agModels" autocomplete="off" spellcheck="false"><datalist id="agModels"></datalist><button id="agLM" type="button">List models</button></div>
+      <p class="note" id="agNote">Your key stays in this app on this computer and is only sent to the provider you picked.</p>
+      <h4>MCP</h4>
+      <label style="display:flex;gap:7px;align-items:center;color:var(--tx)"><input type="checkbox" id="agMcp"> Let other AI apps (Claude Desktop, etc.) control this project</label>
+      <div id="agMcpInfo" hidden><p class="note">Local only, protected by a secret link. Add this to your MCP client config:</p><pre id="agMcpCfg"></pre><div class="r"><button id="agMcpCopy" type="button">Copy config</button></div></div>
+      <p class="note" id="agMcpNote"></p>
+      <div class="r"><button id="agClassic" type="button">Open the classic one-shot generator</button><button id="agBack" type="button">Back to chat</button></div>
+    </div>
+  </div>
+  <div class="agin"><textarea id="agIn" rows="1" placeholder="Tell the AI what to build or change..."></textarea><button id="agSend" class="pri" type="button">Send</button></div>
+</div>
+<script>
+/* ===================== AI AGENT (v1.18.0) =====================
+   A movable chat window. The AI answers in small JSON turns: {say, steps:[{cmd,args}], done, finish}.
+   Every command it runs is listed live in the chat. Gemini, Groq and OpenAI by API key, plus an MCP server
+   so other AI apps can drive the same commands. It only uses the app's own functions (undo works). */
+(function(){
+'use strict';
+const KEY='cm_agent',CK='cm_agent_chats',T=()=>window.CM_AI_T;
+const DEFM={gemini:'gemini-3.5-flash',groq:'openai/gpt-oss-120b',openai:'gpt-4.1-mini'};
+const LBL={gemini:'Gemini',groq:'Groq',openai:'OpenAI'};
+const KURL={gemini:'https://aistudio.google.com/apikey',groq:'https://console.groq.com/keys',openai:'https://platform.openai.com/api-keys'};
+const cfg=(()=>{const d={provider:'gemini',keys:{gemini:'',groq:'',openai:''},models:Object.assign({},DEFM),mcp:false,token:'',pos:null};
+  try{const old=window.CMAI&&CMAI.cfg();if(old){d.provider=old.provider||'gemini';Object.assign(d.keys,old.keys||{});Object.assign(d.models,old.models||{})}}catch(e){}
+  try{const j=JSON.parse(localStorage.getItem(KEY));if(j){Object.assign(d,j);d.keys=Object.assign({gemini:'',groq:'',openai:''},j.keys);d.models=Object.assign({},DEFM,j.models)}}catch(e){}
+  return d})();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}};
+let chats=[];try{chats=JSON.parse(localStorage.getItem(CK))||[]}catch(e){}
+const saveChats=()=>{try{localStorage.setItem(CK,JSON.stringify(chats.slice(0,30)))}catch(e){}};
+let chat=null,busy=false,runId=0;
+const $a=s=>document.querySelector('#agp '+s),root=document.getElementById('agp'),msgs=$a('#agMsgs');
+const esc2=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ---------- AI call ---------- */
+async function browserAgent(o){
+  const p=o.provider,key=(o.key||'').trim(),model=(o.model||'').trim().replace(/^models\//,'');
+  if(!key)return{ok:false,error:'Add your '+LBL[p]+' API key in the AI settings first.'};
+  if(!model)return{ok:false,error:'Choose a model name in the AI settings first.'};
+  const maxOut=o.maxTokens||(p==='groq'?4096:p==='openai'?12000:16000);
+  try{
+    let res,body;
+    if(p==='gemini'){res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:o.system}]},contents:o.messages.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{responseMimeType:'application/json',temperature:.4,maxOutputTokens:maxOut}})})}
+    else{const b={model,messages:[{role:'system',content:o.system}].concat(o.messages),response_format:{type:'json_object'}};
+      if(p==='openai')b.max_completion_tokens=maxOut;else{b.max_tokens=maxOut;b.temperature=.4;if(/gpt-oss/i.test(model))b.reasoning_effort='low'}
+      res=await fetch(p==='openai'?'https://api.openai.com/v1/chat/completions':'https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(b)})}
+    body=await res.text();
+    if(!res.ok){let m='';try{const j=JSON.parse(body);m=(j.error&&(j.error.message||j.error))||''}catch(e){}
+      return{ok:false,error:LBL[p]+' error '+res.status+(res.status===401||res.status===403?' (the API key was rejected)':res.status===429?' (rate limit reached, wait a moment)':'')+(m?': '+String(m).slice(0,300):'')}}
+    const j=JSON.parse(body);
+    if(p==='gemini'){const c=j.candidates&&j.candidates[0],tx=c?((c.content&&c.content.parts)||[]).map(x=>x.text||'').join(''):'';return tx?{ok:true,text:tx}:{ok:false,error:'Gemini returned nothing.'}}
+    const c=j.choices&&j.choices[0],tx=c&&c.message&&c.message.content||'';return tx?{ok:true,text:tx}:{ok:false,error:LBL[p]+' returned an empty answer.'}
+  }catch(err){return{ok:false,error:'Could not reach '+LBL[p]+': '+err.message}}
+}
+function agentCall(o){const c=Object.assign({provider:cfg.provider,key:cfg.keys[cfg.provider],model:cfg.models[cfg.provider]},o);
+  return(window.desktop&&desktop.aiAgent)?desktop.aiAgent(c):browserAgent(c)}
+function parseTurn(text){
+  let s=String(text||'').trim().replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
+  try{return JSON.parse(s)}catch(e){}
+  const a=s.indexOf('{'),b=s.lastIndexOf('}');if(a>=0&&b>a){try{return JSON.parse(s.slice(a,b+1))}catch(e){}}
+  return{say:s,steps:[],done:true}
+}
+
+/* ---------- commands ---------- */
+const CMDS={};
+function def(name,desc,props,req,run,opt){CMDS[name]=Object.assign({desc,props:props||{},req:req||[],run},opt||{})}
+const PROPS=['x','y','z','rot','sx','sy','op','ex','ey','es','st','tw','cx','cy','zm','px','py','pz','tx','ty','tz','fov'];
+function findObj(ref){
+  if(ref==null||ref==='')throw new Error('"object" is required.');
+  let o=S.objs.find(o=>String(o.id)===String(ref));
+  if(!o){const n=String(ref).toLowerCase().trim();o=S.objs.find(o=>String(o.name).toLowerCase()===n)||S.objs.find(o=>String(o.name).toLowerCase().includes(n))}
+  if(!o)throw new Error('No object called "'+ref+'". Run get_state to see the names.');return o}
+const fin=()=>{try{ui()}catch(e){try{tlr()}catch(e2){}}};
+function state(){return{project:S.name,mode:S.mode,duration:S.dur,fps:S.fps,time:+(+t).toFixed(2),playing:!!playing,
+  scene:{index:S.scn||0,count:(S.scenes||[]).length||1,name:S.sname||''},
+  objects:S.objs.map(o=>({id:o.id,name:o.name,type:o.type,keys:(o.keys||[]).length}))}}
+def('get_state','Read the project: name, 2D/3D, duration, time, scenes and every object (id, name, type, keyframe count).',{},[],()=>state());
+def('set_key','Set values on an object at a time, creating a keyframe. props: x,y,rot (degrees),sx,sy (scale),op (opacity 0-1),ex,ey (eye look),es (eye size),st (eye style number); 3D balls also z; camera: cx,cy,zm.',
+  {object:{type:'string',description:'object name or id'},time:{type:'number',description:'seconds'},props:{type:'object',description:'property name -> number'}},['object','props'],a=>{
+  const o=findObj(a.object),tt=a.time==null?t:+a.time;if(!isFinite(tt))throw new Error('Bad time.');
+  const pr=a.props||{},ks=Object.keys(pr).filter(k=>PROPS.includes(k));if(!ks.length)throw new Error('No valid props. Allowed: '+PROPS.join(', '));
+  snap();const k=kAt(o,clamp(tt,0,S.dur));ks.forEach(p=>{const v=+pr[p];if(!isFinite(v))throw new Error('"'+p+'" must be a number.');k.v[p]=v});fin();
+  return'Keyframe at '+k.t.toFixed(2)+'s on '+o.name+': '+ks.map(p=>p+'='+k.v[p]).join(', ')});
+def('set_ease','Change the animation style of keyframes. ease: smooth, linear, in, out, inout or step (instant, no smoothing). Omit time to change every key of the object.',
+  {object:{type:'string'},ease:{type:'string',description:'smooth|linear|in|out|inout|step'},time:{type:'number'}},['object','ease'],a=>{
+  if(!['smooth','linear','in','out','inout','step'].includes(a.ease))throw new Error('ease must be smooth, linear, in, out, inout or step.');
+  const o=findObj(a.object),e=.5/S.fps,ks=o.keys.filter(k=>a.time==null||Math.abs(k.t-a.time)<e);if(!ks.length)throw new Error('No keyframes there.');
+  snap();ks.forEach(k=>k.e=a.ease);fin();return ks.length+' key(s) set to '+a.ease});
+def('delete_keys','Delete keyframes of an object at a time (omit time to delete all its keys).',{object:{type:'string'},time:{type:'number'}},['object'],a=>{
+  const o=findObj(a.object),e=.5/S.fps,n=o.keys.length;snap();o.keys=o.keys.filter(k=>!(a.time==null||Math.abs(k.t-a.time)<e));selK.clear();fin();return'Deleted '+(n-o.keys.length)+' key(s)'});
+def('delete_object','Delete an object from the scene.',{object:{type:'string'}},['object'],a=>{const o=findObj(a.object);snap();S.objs.splice(S.objs.indexOf(o),1);sel=null;selK.clear();ui(1);return'Deleted '+o.name});
+def('rename_object','Rename an object.',{object:{type:'string'},name:{type:'string'}},['object','name'],a=>{const o=findObj(a.object);snap();o.name=String(a.name).slice(0,60);fin();return'Renamed to '+o.name});
+def('select_object','Select an object so the user sees it in the inspector.',{object:{type:'string'}},['object'],a=>{const o=findObj(a.object);sel=o.id;selK.clear();ui(1);return'Selected '+o.name});
+def('set_duration','Set the length of the current scene in seconds (1-300).',{seconds:{type:'number'}},['seconds'],a=>{const v=clamp(+a.seconds,1,300);if(!isFinite(v))throw new Error('Bad number.');snap();S.dur=v;fin();return'Duration is now '+v+'s'});
+def('set_project_name','Rename the whole project.',{name:{type:'string'}},['name'],a=>{snap();S.name=String(a.name).slice(0,80);const pn=document.getElementById('pn');pn&&(pn.value=S.name);return'Project is now "'+S.name+'"'});
+def('playback','Control playback. action: play, pause, rewind or seek (with time in seconds).',{action:{type:'string',description:'play|pause|rewind|seek'},time:{type:'number'}},['action'],a=>{
+  const pb=document.getElementById('play');
+  if(a.action==='play'){if(!playing&&pb)pb.click();return'Playing'}
+  if(a.action==='pause'){if(playing&&pb)pb.click();return'Paused'}
+  if(a.action==='rewind'){t=0;try{ph();sync()}catch(e){}return'Back to 0s'}
+  if(a.action==='seek'){t=clamp(+a.time||0,0,S.dur);try{ph();sync()}catch(e){}return'At '+t.toFixed(2)+'s'}
+  throw new Error('action must be play, pause, rewind or seek.')});
+def('undo','Undo the last change (same as the Undo button).',{},[],()=>{const b=document.getElementById('un');if(!b)throw new Error('Undo is not available.');b.click();return'Undone'});
+function mk(action,spec,dim){
+  const X=T();if(!X)throw new Error('The scene builder is not ready.');
+  const act=['new','here','edit','scenes'].includes(action)?action:'here',mode=act==='new'?(dim==='3d'?'3d':'2d'):S.mode;
+  const flags=act==='new'?FL.slice(0,N0):FL.slice();try{commitScene()}catch(e){}
+  const warns=[],pr=typeof spec==='string'?X.parseAI(spec):{spec};
+  const old=(act==='edit'||act==='here')?new Map(S.objs.map(o=>[o.id,o])):null;
+  const P=X.buildProject(pr.spec,{mode,flags,fps:S.fps||30,warn:w=>{warns.indexOf(w)<0&&warns.push(w)},old,addOnly:act==='here',liveObjs:S.objs});
+  X.apply(act,P,mode);t=0;if(!playing){const pb=document.getElementById('play');pb&&pb.click()}
+  return(act==='new'?'Made "'+P.name+'": ':'Added: ')+P.nObjs+' objects, '+P.nKeys+' keyframes.'+(warns.length?' Notes: '+warns.slice(0,3).join(' '):'')}
+def('generate_scene','Ask the animation generator to build a whole scene from an idea (countryballs, speech bubbles, camera, motion). action: "new" (fresh project), "here" (add to the current scene), "edit" (rework the current scene), "scenes" (add as new scene). dim: 2d or 3d (new only). length: short, medium or long.',
+  {idea:{type:'string'},action:{type:'string'},dim:{type:'string'},length:{type:'string'}},['idea'],async a=>{
+  const X=T();if(!X)throw new Error('The scene builder is not ready.');
+  const act=['new','here','edit','scenes'].includes(a.action)?a.action:(S.objs.filter(o=>o.type!=='cam').length?'here':'new'),mode=act==='new'?(a.dim==='3d'?'3d':'2d'):S.mode,flags=act==='new'?FL.slice(0,N0):FL.slice();
+  try{commitScene()}catch(e){}
+  const r=await agentCall({system:X.sysPrompt(mode,flags),messages:[{role:'user',content:X.userPrompt(act,String(a.idea||''),mode,['short','medium','long'].includes(a.length)?a.length:'medium')}],maxTokens:cfg.provider==='groq'?4500:cfg.provider==='openai'?16000:32000});
+  if(!r.ok)throw new Error(r.error);return mk(act,X.parseAI(r.text).spec,a.dim)},{mcp:false});
+def('build_from_spec','Build objects and keyframes from an animation-script JSON (get the format from get_scene_format). action: new, here, edit or scenes.',
+  {action:{type:'string'},spec:{type:'object',description:'the animation script'},dim:{type:'string',description:'2d or 3d (new only)'}},['spec'],a=>mk(a.action,a.spec,a.dim),{app:false});
+def('get_scene_format','Returns the full instructions and JSON format for animation scripts that build_from_spec accepts.',{dim:{type:'string',description:'2d or 3d'}},[],a=>{const mode=a.dim==='3d'?'3d':(S.mode||'2d');return T().sysPrompt(mode,FL.slice(0,N0))},{app:false});
+const schema=c=>({type:'object',properties:Object.fromEntries(Object.entries(c.props).map(([k,v])=>[k,Object.assign({},v)])),required:c.req});
+function manifest(mcp){return Object.entries(CMDS).filter(([,c])=>mcp?c.mcp!==false:c.app!==false).map(([name,c])=>({name,description:c.desc,inputSchema:schema(c)}))}
+async function exec(name,args){const c=CMDS[name];if(!c)throw new Error('Unknown command "'+name+'".');return c.run(args||{})}
+async function execJSON(str){let j;try{j=JSON.parse(str)}catch(e){return JSON.stringify({ok:false,error:'bad request'})}
+  try{const r=await exec(j.name,j.args);return typeof r==='string'?r:JSON.stringify(r)}catch(err){return'Error: '+(err&&err.message||err)}}
+window.CMAgent={manifest,manifestJSON:()=>JSON.stringify(manifest(true)),exec,execJSON};
+
+/* ---------- prompt ---------- */
+function SYS(){
+  const cm=manifest(false).map(m=>'- '+m.name+'('+Object.keys(m.inputSchema.properties).join(', ')+'): '+m.description).join('\n');
+  return 'You are the AI Agent inside Country Motion, a countryball animation studio. You edit the open project by running commands.\n'
+  +'Reply with ONE JSON object only: {"say":"...","steps":[{"cmd":"name","args":{...}}],"done":true|false,"finish":"..."}\n'
+  +'- say: one short friendly line shown first, like "Sure thing, I will add a bounce to Italy."\n'
+  +'- steps: commands to run now, in order (max 10). Leave empty to just chat.\n'
+  +'- done: true when the request is complete after these steps. false means you want to see the results first and continue.\n'
+  +'- finish: shown after the steps when done is true, like "OK, I have finished your request." plus one short sentence on what changed.\n'
+  +'Each user message starts with PROJECT STATE (current). After steps run you get RESULTS; then continue or finish.\n'
+  +'Rules: use object names from the state; times are seconds; for big requests ("make an animation about...") use generate_scene once instead of many set_key calls; never invent object names; if a command errors, fix it or tell the user plainly.\n'
+  +'Commands:\n'+cm}
+
+/* ---------- chat UI ---------- */
+function newChat(){chat={id:'c'+Date.now().toString(36),title:'New chat',time:Date.now(),msgs:[],llm:[]};chats.unshift(chat);render()}
+function render(){
+  msgs.innerHTML='';
+  if(!chat.msgs.length){msgs.innerHTML='<div class="empty">Tell me what to build or change.<br>I show every command I run.<br><br><button data-ex="Make a short animation where France and Germany argue over bread and Italy steals it">Make an animation</button><button data-ex="Make every object in this scene move slower and ease out">Edit this scene</button><button data-ex="What is in my project right now?">What is in my project?</button></div>';
+    msgs.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>{$a('#agIn').value=b.dataset.ex;$a('#agIn').focus()});return}
+  chat.msgs.forEach(m=>drawMsg(m,false))}
+function bubble(cls,text){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;msgs.appendChild(d);return d}
+function drawMsg(m){
+  if(m.k==='s'){const d=document.createElement('div');d.className='m s';m.items.forEach(it=>d.appendChild(stepEl(it)));msgs.appendChild(d);return d}
+  const d=bubble({u:'u',a:'a',f:'f',e:'e'}[m.k]||'a',m.text);return d}
+function stepEl(it){const e=document.createElement('div');e.className=it.st||'run';e.innerHTML='<i>'+(it.st==='ok'?'&#10003;':it.st==='err'?'&#10007;':'&#9696;')+'</i><span class="lb">'+esc2(it.label)+(it.out?'<small>'+esc2(it.out)+'</small>':'')+'</span>';return e}
+const down=()=>{msgs.scrollTop=msgs.scrollHeight};
+function typeInto(el,text,id){return new Promise(res=>{let i=0;const n=Math.max(1,Math.ceil(text.length/90));
+  const iv=setInterval(()=>{if(id!==runId){clearInterval(iv);el.textContent=text;return res()}i=Math.min(text.length,i+n);el.textContent=text.slice(0,i);down();if(i>=text.length){clearInterval(iv);res()}},16)})}
+const brief=a=>{let s='';try{s=Object.entries(a||{}).map(([k,v])=>k+'='+(typeof v==='string'?JSON.stringify(v.slice(0,50)):JSON.stringify(v))).join(' ')}catch(e){}return s.length>90?s.slice(0,90)+'…':s};
+function setBusy(b){busy=b;$a('#agSend').textContent=b?'Stop':'Send';$a('#agIn').disabled=false}
+async function runAgent(text){
+  if(!cfg.keys[cfg.provider]){chat.msgs.push({k:'e',text:'Add your '+LBL[cfg.provider]+' API key first (the gear button), then send again.'});render();openOv('#agSetP');return}
+  if(!chat.msgs.length)msgs.innerHTML='';
+  chat.msgs.push({k:'u',text});if(chat.title==='New chat')chat.title=text.slice(0,44);chat.time=Date.now();bubble('u',text);down();
+  const id=++runId;setBusy(true);
+  chat.llm.push({role:'user',content:'PROJECT STATE: '+JSON.stringify(state())+'\nUSER: '+text});
+  try{
+    for(let it=0;it<6;it++){
+      let h=chat.llm.slice(-16);while(h.length&&h[0].role!=='user')h.shift();
+      const th=bubble('a','…');
+      const r=await agentCall({system:SYS(),messages:h});
+      if(id!==runId){th.remove();return}
+      if(!r.ok){th.remove();chat.msgs.push({k:'e',text:r.error});bubble('e',r.error);break}
+      chat.llm.push({role:'assistant',content:r.text});
+      const j=parseTurn(r.text),say=String(j.say||'').trim(),steps=Array.isArray(j.steps)?j.steps.slice(0,10):[];
+      if(say){await typeInto(th,say,id);chat.msgs.push({k:'a',text:say})}else th.remove();
+      if(id!==runId)return;
+      const results=[];
+      if(steps.length){
+        const rec={k:'s',items:[]};chat.msgs.push(rec);const box=document.createElement('div');box.className='m s';msgs.appendChild(box);
+        for(const sp of steps){
+          if(id!==runId)return;
+          const item={label:String(sp.cmd)+'  '+brief(sp.args),st:'run',out:''};rec.items.push(item);const el=stepEl(item);box.appendChild(el);down();
+          try{const out=await exec(String(sp.cmd),sp.args||{});item.st='ok';item.out=typeof out==='string'?out.slice(0,300):JSON.stringify(out).slice(0,300);results.push({cmd:sp.cmd,ok:true,result:typeof out==='string'?out.slice(0,1500):out})}
+          catch(err){item.st='err';item.out=String(err&&err.message||err);results.push({cmd:sp.cmd,ok:false,error:item.out})}
+          el.replaceWith(stepEl(item));await new Promise(r=>setTimeout(r,120));down()}
+        saveChats()}
+      const failed=results.some(x=>!x.ok);
+      if((j.done&&!failed)||(!steps.length)){
+        if(steps.length||j.finish){const f=String(j.finish||'OK, I have finished your request.').trim(),fb=bubble('f','');await typeInto(fb,f,id);chat.msgs.push({k:'f',text:f})}
+        break}
+      chat.llm.push({role:'user',content:'RESULTS: '+JSON.stringify(results).slice(0,6000)+'\nPROJECT STATE: '+JSON.stringify(state())+'\n'+(failed?'Some commands failed. Fix them or explain, then ':'')+'Continue. When everything is complete set done true and write finish.'});
+      if(it===5){const m='I stopped after several rounds. Tell me what to do next.';bubble('a',m);chat.msgs.push({k:'a',text:m})}
+    }
+  }catch(err){const m='Something went wrong: '+(err&&err.message||err);chat.msgs.push({k:'e',text:m});bubble('e',m)}
+  if(id===runId)setBusy(false);saveChats();down()}
+function send(){
+  if(busy){runId++;setBusy(false);bubble('a','Stopped.');return}
+  const ta=$a('#agIn'),v=ta.value.trim();if(!v)return;ta.value='';ta.style.height='';runAgent(v)}
+
+/* ---------- window: drag, minimize, overlays ---------- */
+function placePos(){const r=root.getBoundingClientRect();root.style.left=clamp(r.left,0,innerWidth-80)+'px';root.style.top=clamp(r.top,0,innerHeight-40)+'px';root.style.right='auto';root.style.bottom='auto'}
+(()=>{let d=null;const h=$a('#agHead');
+  h.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const r=root.getBoundingClientRect();d={dx:e.clientX-r.left,dy:e.clientY-r.top};h.setPointerCapture(e.pointerId);placePos()});
+  h.addEventListener('pointermove',e=>{if(!d)return;root.style.left=clamp(e.clientX-d.dx,-root.offsetWidth+90,innerWidth-90)+'px';root.style.top=clamp(e.clientY-d.dy,0,innerHeight-40)+'px'});
+  h.addEventListener('pointerup',()=>{if(!d)return;d=null;cfg.pos=[root.style.left,root.style.top];save()});
+  h.addEventListener('dblclick',e=>{if(!e.target.closest('button'))root.classList.toggle('min')})})();
+function openOv(id){closeOv();if(id==='#agSetP')paintSet();$a(id).hidden=false}
+function closeOv(){['#agHistP','#agSetP'].forEach(s=>$a(s).hidden=true)}
+function open(){root.hidden=false;root.classList.remove('min');if(cfg.pos){root.style.left=cfg.pos[0];root.style.top=cfg.pos[1];root.style.right='auto';root.style.bottom='auto'}
+  if(!chat)chat=(chats[0]&&!chats[0].msgs.length)?chats[0]:null;if(!chat)newChat();else render();setTimeout(()=>$a('#agIn').focus(),30)}
+$a('#agX').onclick=()=>{root.hidden=true};$a('#agMin').onclick=()=>root.classList.toggle('min');
+$a('#agNew').onclick=()=>{if(busy){runId++;setBusy(false)}closeOv();if(chat&&!chat.msgs.length)render();else newChat();$a('#agIn').focus()};
+$a('#agHist').onclick=()=>{const p=$a('#agHistP');if(!p.hidden){p.hidden=true;return}closeOv();
+  $a('#agHistL').innerHTML=chats.filter(c=>c.msgs.length).map(c=>'<div class="hi" data-c="'+c.id+'"><span>'+esc2(c.title)+'</span><small>'+new Date(c.time).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'</small><button data-d="'+c.id+'" title="Delete">&times;</button></div>').join('')||'<p class="note">No saved chats yet.</p>';p.hidden=false};
+$a('#agHistL').onclick=e=>{const d=e.target.closest('[data-d]'),c=e.target.closest('[data-c]');
+  if(d){e.stopPropagation();chats=chats.filter(x=>x.id!==d.dataset.d);if(chat&&chat.id===d.dataset.d){chat=null;newChat()}saveChats();$a('#agHist').click();$a('#agHist').click();return}
+  if(c){if(busy){runId++;setBusy(false)}chat=chats.find(x=>x.id===c.dataset.c);closeOv();render();down()}};
+$a('#agSet').onclick=()=>{const p=$a('#agSetP');if(!p.hidden){p.hidden=true;return}closeOv();paintSet();p.hidden=false};
+$a('#agBack').onclick=closeOv;
+$a('#agSend').onclick=send;
+const ta=$a('#agIn');ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(120,ta.scrollHeight)+'px'});
+['keydown','keyup','keypress'].forEach(ev=>root.addEventListener(ev,e=>{if(ev==='keydown'&&e.key==='Escape'){e.preventDefault();root.hidden=true}e.stopPropagation()}));
+
+/* ---------- settings ---------- */
+function paintSet(){
+  $a('#agProv').value=cfg.provider;$a('#agKey').value=cfg.keys[cfg.provider]||'';$a('#agModel').value=cfg.models[cfg.provider]||'';
+  $a('#agKey').placeholder=LBL[cfg.provider]+' API key';$a('#agGet').textContent='Get key';
+  const desk=!!(window.desktop&&desktop.mcpSet);$a('#agMcp').disabled=!desk;$a('#agMcp').checked=desk&&!!cfg.mcp;
+  $a('#agMcpNote').textContent=desk?'':'MCP works in the desktop app only.';paintMcp()}
+function mcpUrl(){return'http://127.0.0.1:47821/mcp/'+cfg.token}
+function paintMcp(){const on=!!(cfg.mcp&&window.desktop&&desktop.mcpSet);$a('#agMcpInfo').hidden=!on;
+  if(on)$a('#agMcpCfg').textContent=JSON.stringify({mcpServers:{'country-motion':{command:'npx',args:['-y','mcp-remote',mcpUrl(),'--allow-http']}}},null,2)}
+async function mcpApply(){if(!(window.desktop&&desktop.mcpSet))return{ok:false};
+  if(cfg.mcp&&!cfg.token){const a=new Uint8Array(18);crypto.getRandomValues(a);cfg.token=Array.from(a,b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');save()}
+  return desktop.mcpSet({on:!!cfg.mcp,token:cfg.token})}
+$a('#agProv').onchange=e=>{cfg.provider=e.target.value;save();$a('#agModels').innerHTML='';paintSet()};
+$a('#agKey').oninput=e=>{cfg.keys[cfg.provider]=e.target.value.trim();save()};
+$a('#agModel').oninput=e=>{cfg.models[cfg.provider]=e.target.value.trim();save()};
+$a('#agShow').onclick=()=>{const k=$a('#agKey'),h=k.type==='password';k.type=h?'text':'password';$a('#agShow').textContent=h?'Hide':'Show'};
+$a('#agGet').onclick=()=>window.open(KURL[cfg.provider],'_blank');
+$a('#agLM').onclick=async()=>{const n=$a('#agNote'),key=cfg.keys[cfg.provider];if(!key){n.textContent='Paste your API key first.';return}
+  n.textContent='Loading models...';let r;
+  try{r=cfg.provider==='openai'?(window.desktop&&desktop.aiAgentModels?await desktop.aiAgentModels({provider:'openai',key}):await fetch('https://api.openai.com/v1/models',{headers:{Authorization:'Bearer '+key}}).then(async x=>x.ok?{ok:true,models:(await x.json()).data.map(m=>m.id).filter(i=>/^(gpt|o\d)/i.test(i))}:{ok:false,error:'OpenAI error '+x.status})):
+    (window.CMAI&&CMAI.models?await CMAI.models({provider:cfg.provider,key}):(window.desktop&&desktop.aiModels?await desktop.aiModels({provider:cfg.provider,key}):{ok:false,error:'Type the model name instead.'}))}catch(err){r={ok:false,error:String(err.message||err)}}
+  if(!r.ok){n.textContent=r.error;return}
+  $a('#agModels').innerHTML=r.models.sort().map(m=>'<option value="'+esc2(m)+'">').join('');n.textContent=r.models.length+' models found. Click the Model box to pick one.';$a('#agModel').focus()};
+$a('#agMcp').onchange=async e=>{cfg.mcp=e.target.checked;save();const r=await mcpApply();if(cfg.mcp&&r&&!r.ok){cfg.mcp=false;save();$a('#agMcp').checked=false;$a('#agMcpNote').textContent=r.error||'Could not start MCP.'}else $a('#agMcpNote').textContent='';paintMcp()};
+$a('#agMcpCopy').onclick=()=>{try{navigator.clipboard.writeText($a('#agMcpCfg').textContent);$a('#agMcpNote').textContent='Copied.'}catch(e){}};
+$a('#agClassic').onclick=()=>{root.hidden=true;window.CM_AI&&CM_AI.open()};
+
+window.CM_AGENT={open,close:()=>{root.hidden=true}};
+const aib=document.getElementById('aib');if(aib){aib.onclick=open;aib.title='Chat with the AI agent: it builds and edits your animation and shows every command it runs'}
+if(cfg.mcp)setTimeout(()=>{mcpApply().then(r=>{if(r&&!r.ok){cfg.mcp=false;save()}})},1500);
+})();
 </script>
 <script id="sld-js">
 /* Studio loading screens: StudioLoad.run("2d" | "3d" | "flag", work) covers the screen with that studio's picture and a
