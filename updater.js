@@ -15,7 +15,7 @@ const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 const { isNewer, pickLatest } = require('./update-core');
 
-let cfg = { feedUrl: '', githubRepo: '', checkOnStartup: true, checkEveryHours: 6, silentInstall: true };
+let cfg = { feedUrl: '', githubRepo: '', checkOnStartup: true, checkEveryHours: 6, silentInstall: true, autoInstall: true };
 try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(path.join(__dirname, 'update-config.json'), 'utf8')) }; } catch {}
 if (process.env.CM_UPDATE_FEED) cfg.feedUrl = process.env.CM_UPDATE_FEED;   // handy for testing
 
@@ -140,7 +140,12 @@ async function checkNow({ manual = false } = {}) {
 
   if (!latest) { pending = null; notifyRenderer(); await say('info', 'You are up to date.', 'Country Motion v' + app.getVersion() + ' is the newest version.'); return { status: 'uptodate', version: app.getVersion() }; }
   pending = latest; notifyRenderer();
-  if (!manual) return { status: 'available', version: latest.version };
+  if (!manual) {
+    // Public releases are trusted through the GitHub feed and checksum. Installed Windows copies
+    // update without making someone find and click the queued-update button.
+    if (cfg.autoInstall && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_FILE) return installPending();
+    return { status: 'available', version: latest.version };
+  }
 
   const portable = !!process.env.PORTABLE_EXECUTABLE_FILE;
   const r = await dialog.showMessageBox(win, {

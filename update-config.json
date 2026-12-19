@@ -3,5 +3,6 @@
   "feedUrl": "",
   "checkOnStartup": true,
   "checkEveryHours": 6,
-  "silentInstall": true
+  "silentInstall": true,
+  "autoInstall": true
 }

@@ -2394,10 +2394,13 @@ $("#stg").onclick=showSettings;
 })();
 
 /* ---------- update log ---------- */
-const APP_VER="1.19.5";
+const APP_VER="1.19.6";
 /* Newest first. To add an update: copy the top block, change v / date / title, and list what changed.
    t = "new" | "better" | "fix" */
 const UPDATES=[
+  {v:"1.19.6",date:"2026-12-19",title:"Automatic install fix",items:[
+    {t:"fix",x:"When a newer Country Motion release is found, installed Windows copies now download, install and reopen automatically. You no longer need to press the update button."}
+  ]},
   {v:"1.19.5",date:"2026-12-19",title:"New app icon and single custom eyes",items:[
     {t:"new",x:"New Country Motion app icon: the USA countryball with a clapperboard."},
     {t:"fix",x:"Custom eyes (2D and 3D) no longer copy themselves into two eyes. The picture you upload is shown once, in the middle, exactly like the PNG / image file. Put both eyes in the picture if you want two."},
