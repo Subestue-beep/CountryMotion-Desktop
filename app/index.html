@@ -2394,10 +2394,13 @@ $("#stg").onclick=showSettings;
 })();
 
 /* ---------- update log ---------- */
-const APP_VER="1.18.5";
+const APP_VER="1.19.0";
 /* Newest first. To add an update: copy the top block, change v / date / title, and list what changed.
    t = "new" | "better" | "fix" */
 const UPDATES=[
+  {v:"1.19.0",date:"2026-12-19",title:"Automatic updates are on",items:[
+    {t:"new",x:"Country Motion now checks the public GitHub Releases page when it starts and every 6 hours. When a newer installer is published, a New Update Queued button appears; click it to download, install and reopen the app while keeping your projects and settings."}
+  ]},
   {v:"1.18.5",date:"2026-12-18",title:"Bug fixes",items:[
     {t:"fix",x:"The German Empire and Germany (Reich, 1933-45) flags were swapped. The war ensign is now on Germany (Reich, 1933-45), which is a normal round ball, and the German Empire is the black, white and red flag on the tall rectangle."},
     {t:"fix",x:"On balls that are not round (cube, triangle, rectangles), the top is now the flag's top color and the bottom is the flag's bottom color, instead of showing the flag there."}
