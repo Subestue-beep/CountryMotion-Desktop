@@ -62,18 +62,27 @@
   const picture = k => {
     const src = S.pimg && S.pimg[k]; if (!src) return null;
     let i = IMGS[k];
-    if (!i) { i = IMGS[k] = new Image(); i.src = src; }
+    if (!i) { i = IMGS[k] = new Image(); i.onload = () => { window.cbEyeVer = (window.cbEyeVer || 0) + 1; }; i.src = src; }
     return i.complete && i.naturalWidth ? i : null;
   };
   const eyeSet = id => (S.eyes || []).find(e => e.id === id);
+  /* One uploaded picture = one centered eye picture (drawn once, never mirrored or duplicated).
+     Old sets saved as a single eye also show once. Only old left+right sets still draw two. */
+  const isOne = set => !!set && (set.full || set.one || !set.r || set.r === set.l);
+  /* the eye set a ball currently wears, or null */
+  const wornSet = v => (v && v.ce && eyeSet(v.ce)) || null;
+  /* [[m, side]...]: m is passed to eye2 (-1 left, 1 right); side is -1/0/1 = where it sits.  One picture -> one eye in the middle */
+  window.cbEyePos = function (v) { return isOne(wornSet(v)) ? [[-1, 0]] : [[-1, -1], [1, 1]]; };
+  /* extra size for a full picture (it can hold both eyes), so it is not tiny */
+  window.cbEyeScale = function (v) { const set = wornSet(v); return set && set.full ? 2.17 : 1; };
+  window.cbOneEye = v => isOne(wornSet(v));
   /* called by eye2(): c is already moved to this eye. s = built-in eye radius, m = -1 left, 1 right.
      Returns false when this ball uses the built-in eyes. */
   window.cbEye = function (c, v, s, m) {
     const set = v.ce && eyeSet(v.ce); if (!set) return false;
-    const o = v.eo || {}, im = picture(m < 0 ? set.l : set.r); if (!im) return true;
+    const one = isOne(set), im = picture(one ? set.l : (m < 0 ? set.l : set.r)); if (!im) return true;
     const k = s * 2.3 / set.size;                      /* both eyes share one scale, so they keep their sizes */
     c.save();
-    if (m > 0 && set.one && o.ceFlip !== 0) c.scale(-1, 1);
     c.drawImage(im, -im.naturalWidth * k / 2, -im.naturalHeight * k / 2, im.naturalWidth * k, im.naturalHeight * k);
     c.restore();
     return true;
@@ -108,20 +117,16 @@
     };
     fr.readAsDataURL(file);
   });
-  /* mode "one": one eye picture (mirrored), or two files = left and right.  mode "pair": both eyes in one picture */
+  /* The picture is used exactly as it is: one image, drawn once in the middle (no splitting, no copy, no mirror). */
   async function upload(files, mode, removeBg, o) {
     try {
-      let pics = await Promise.all([...files].slice(0, mode === "pair" ? 1 : 2).map(read));
-      if (removeBg) pics = pics.map(c => dpCutBg(c, 30));
-      pics = pics.map(trim);
-      if (mode === "pair" && pics[0]) pics = halves(pics[0]);
-      if (!pics.length || pics.some(p => !p)) return st("Nothing visible was left in that picture. Try again with Remove plain background off.");
+      let pic = await read([...files][0]);
+      if (removeBg) pic = dpCutBg(pic, 30);
+      if (!pic) return st("Nothing visible was left in that picture. Try again with Remove plain background off.");
       if (!S.objs.includes(o)) return;
       snap();
-      const l = pics[0], r = pics[1] || l;
-      /* size by one eye; a pair uses its bigger half */
-      const size = Math.max(l.width, l.height, r.width, r.height);
-      const set = { id: Date.now(), name: files[0].name.replace(/\.[^.]+$/, "").slice(0, 24) || "My eyes", l: fxPimg(l.toDataURL("image/png")), r: fxPimg(r.toDataURL("image/png")), size, one: pics.length < 2 ? 1 : 0 };
+      const size = Math.max(pic.width, pic.height);
+      const set = { id: Date.now(), name: files[0].name.replace(/\.[^.]+$/, "").slice(0, 24) || "My eyes", l: fxPimg(pic.toDataURL("image/png")), r: null, size, one: 1, full: 1 };
       S.eyes = [...(S.eyes || []), set];
       wear(o, set.id); ui(1); st("Added your eyes: " + set.name);
     } catch (e) { console.error(e); st(e.message || "Could not load those eyes."); }
@@ -144,10 +149,10 @@
     const eyes = document.createElement("div");
     eyes.innerHTML = `<h4>My eyes (uploaded)</h4>
 <select id=ceSel style="width:100%"><option value=0>Built-in eyes</option>${(S.eyes || []).map(e => `<option value=${e.id} ${e.id === v.ce ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select>
-<div class=r><button data-lk=one>Upload one eye</button><button data-lk=pair>Upload both eyes</button></div>
+<div class=r><button data-lk=one>Upload eye picture</button></div>
 <label style=margin:0><input type=checkbox id=ceBg ${removeBg ? "checked" : ""}> Remove plain background on upload</label>
-<p class=h>One eye: pick 1 picture (used twice), or 2 pictures for left then right. Both eyes: 1 picture with the two side by side. Eye X, Eye Y and Eye size work on them.</p>
-${v.ce ? `${flat ? `<label>Space between eyes<input type=range id=ceGap min=.3 max=2 step=.05 value=${o.ceGap ?? 1}></label>` : ""}${(eyeSet(v.ce) || {}).one ? `<label style=margin:0><input type=checkbox id=ceFlip ${o.ceFlip !== 0 ? "checked" : ""}> Mirror the right eye</label>` : ""}<div class=r><button data-lk=del>Delete this eye set</button></div>` : ""}`;
+<p class=h>Pick 1 picture. It is shown once, in the middle, exactly like the PNG / image file (put both eyes in the picture if you want two). Eye X, Eye Y and Eye size work on it.</p>
+${v.ce ? `${flat && !window.cbOneEye(v) ? `<label>Space between eyes<input type=range id=ceGap min=.3 max=2 step=.05 value=${o.ceGap ?? 1}></label>` : ""}${false ? `<label style=margin:0><input type=checkbox id=ceFlip ${o.ceFlip !== 0 ? "checked" : ""}> Mirror the right eye</label>` : ""}<div class=r><button data-lk=del>Delete this eye set</button></div>` : ""}`;
     flagHead.parentNode.insertBefore(eyes, flagHead);
     if (flat) {
       const look = document.createElement("div");
@@ -167,7 +172,7 @@ ${v.ce ? `${flat ? `<label>Space between eyes<input type=range id=ceGap min=.3 m
   file.onchange = () => { const list = [...file.files]; file.value = ""; if (list.length && want) upload(list, want.mode, removeBg, want.o); };
   panel.addEventListener("click", e => {
     const a = e.target.dataset && e.target.dataset.lk, o = cur(); if (!a || !o || o.type !== "ball") return;
-    if (a === "one" || a === "pair") { want = { mode: a, o }; file.multiple = a === "one"; return file.click(); }
+    if (a === "one" || a === "pair") { want = { mode: a, o }; file.multiple = false; return file.click(); }
     snap();
     const bend = (l, r) => { setP(o, "flL", l); setP(o, "flR", r); };
     if (a === "melt") { const v = ev(o, t); setP(o, "melt", 1); if (!v.flL && !v.flR) bend(.45, .4); }

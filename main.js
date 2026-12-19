@@ -279,7 +279,7 @@ function createWindow() {
     width: 1500, height: 940, minWidth: 900, minHeight: 600,
     fullscreen: prefs.fullscreen !== false,   // full screen by default: no title bar, no menu, covers the taskbar
     autoHideMenuBar: false,
-    backgroundColor: '#1d2027', title: 'Country Motion',
+    backgroundColor: '#1d2027', title: 'Country Motion', icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: true,
