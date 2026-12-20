@@ -219,41 +219,126 @@ ipcMain.handle('ai-agent-models', async (e, o) => {
   } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 
-// ---- MCP server (v1.18.0): lets any MCP client (Claude Desktop, etc.) drive the open Country Motion project. ----
-// Off by default. Local only (127.0.0.1), needs the secret token in the URL, and rejects browser requests (Origin header).
-const MCP_PORT = 47821; let mcpSrv = null;
-async function mcpRender(js) { const w = BrowserWindow.getAllWindows()[0]; if (!w) throw new Error('No Country Motion window is open.'); return w.webContents.executeJavaScript(js, true); }
+// ---- MCP server (v1.18.0, rebuilt in v1.20.0): lets any MCP client (Claude Desktop, Cursor, Claude Code, ...) drive the open Country Motion project. ----
+// Off by default. Local only (127.0.0.1), needs the secret token in the URL, and rejects requests from web pages that are not on this computer.
+// Speaks Streamable HTTP at /mcp/<token> and the older SSE transport at /sse/<token>.
+const MCP_PORT = 47821; let mcpSrv = null, mainWin = null; const mcpSse = new Map();
+const mcpWin = () => (mainWin && !mainWin.isDestroyed()) ? mainWin : (BrowserWindow.getAllWindows().find(w => !w.isDestroyed() && !w.__cmProgress) || null);
+async function mcpRender(js) {
+  const w = mcpWin(); if (!w) throw new Error('No Country Motion window is open.');
+  let tm; const lim = new Promise((_, rej) => { tm = setTimeout(() => rej(new Error('Country Motion took too long to answer.')), 90000); });
+  try { return await Promise.race([w.webContents.executeJavaScript(js, true), lim]); } finally { clearTimeout(tm); }
+}
+async function mcpManifest() {   // the page may still be loading right after the app starts: wait for it instead of answering with no tools
+  for (let i = 0; i < 24; i++) {
+    let s = ''; try { s = await mcpRender('window.CMAgent ? window.CMAgent.manifestJSON() : ""'); } catch {}
+    if (s) return JSON.parse(s);
+    await new Promise(r => setTimeout(r, 500));
+  }
+  return [];
+}
+async function mcpHandle(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid request' } };
+  if (m.id === undefined || m.id === null || !m.method) return null;   // notification or a client reply: nothing to answer
+  const ok = (result) => ({ jsonrpc: '2.0', id: m.id, result }), bad = (code, message) => ({ jsonrpc: '2.0', id: m.id, error: { code, message } });
+  try {
+    switch (m.method) {
+      case 'initialize': return ok({ protocolVersion: (m.params && m.params.protocolVersion) || '2025-03-26', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'country-motion', version: app.getVersion() }, instructions: 'Controls the open Country Motion animation project. Call get_state first, then use the other tools.' });
+      case 'ping': return ok({});
+      case 'tools/list': return ok({ tools: await mcpManifest() });
+      case 'resources/list': return ok({ resources: [] });
+      case 'resources/templates/list': return ok({ resourceTemplates: [] });
+      case 'prompts/list': return ok({ prompts: [] });
+      case 'logging/setLevel': return ok({});
+      case 'tools/call': {
+        const p = m.params || {};
+        if (typeof p.name !== 'string') return bad(-32602, 'Missing tool name');
+        const out = String(await mcpRender('window.CMAgent.execJSON(' + JSON.stringify(JSON.stringify({ name: p.name, args: p.arguments || {} })) + ')')).slice(0, 60000);
+        return ok(/^Error: /.test(out) ? { content: [{ type: 'text', text: out }], isError: true } : { content: [{ type: 'text', text: out }] });
+      }
+      default: return bad(-32601, 'Method not found');
+    }
+  } catch (err) { return ok({ content: [{ type: 'text', text: 'Error: ' + (err && err.message || err) }], isError: true }); }
+}
+// Small stdio <-> HTTP bridge for MCP clients that only start programs (Claude Desktop). Written to the data folder and run with this app's own Node (ELECTRON_RUN_AS_NODE), so no npx / Node install is needed.
+function cmBridge() {
+  const http = require('http'), U = new URL(process.env.CM_MCP_URL); let buf = '';
+  const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
+  function fwd(line) {
+    let m; try { m = JSON.parse(line); } catch { return; }
+    const ids = (Array.isArray(m) ? m : [m]).filter(x => x && x.method && x.id != null).map(x => x.id);
+    const fail = (msg) => ids.forEach(id => out({ jsonrpc: '2.0', id, error: { code: -32000, message: msg } }));
+    const req = http.request({ hostname: U.hostname, port: U.port, path: U.pathname, method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' } }, (res) => {
+      let t = ''; res.setEncoding('utf8'); res.on('data', d => t += d);
+      res.on('end', () => {
+        if (res.statusCode === 202 || !t.trim()) return;
+        if (res.statusCode !== 200) return fail('Country Motion answered ' + res.statusCode + '. Check that MCP is on in the app and the config is current.');
+        process.stdout.write(t.trim().replace(/\n/g, ' ') + '\n');
+      });
+    });
+    req.on('error', (e) => fail('Country Motion is not reachable. Open the app and turn MCP on. (' + e.message + ')'));
+    req.end(line);
+  }
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (l) fwd(l); } });
+  process.stdin.on('end', () => process.exit(0));
+}
 function mcpStart(token) {
   return new Promise((resolve) => {
-    const http = require('http');
-    if (mcpSrv) { try { mcpSrv.close(); } catch {} mcpSrv = null; }
+    const http = require('http'), crypto = require('crypto');
+    if (mcpSrv) { try { mcpSrv.close(); mcpSrv.closeAllConnections && mcpSrv.closeAllConnections(); } catch {} mcpSrv = null; }
+    for (const r of mcpSse.values()) { try { r.end(); } catch {} } mcpSse.clear();
     if (!/^[A-Za-z0-9]{16,64}$/.test(token || '')) return resolve({ ok: false, error: 'Bad token.' });
+    const base = 'http://127.0.0.1:' + MCP_PORT;
     const srv = http.createServer((req, res) => {
-      const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(obj === undefined ? '' : JSON.stringify(obj)); };
-      const host = String(req.headers.host || '');
-      if (req.headers.origin || !(host === '127.0.0.1:' + MCP_PORT || host === 'localhost:' + MCP_PORT)) return send(403, { error: 'forbidden' });
-      if (req.url !== '/mcp/' + token) return send(404, { error: 'not found' });
-      if (req.method !== 'POST') return send(405, { error: 'use POST' });
+      const host = String(req.headers.host || ''), origin = req.headers.origin;
+      const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin || '');
+      const cors = local ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, GET, DELETE, OPTIONS', 'Access-Control-Expose-Headers': 'Mcp-Session-Id' } : {};
+      const send = (code, obj, extra) => { res.writeHead(code, Object.assign({ 'Content-Type': 'application/json' }, cors, extra || {})); res.end(obj === undefined ? '' : JSON.stringify(obj)); };
+      if ((origin && !local) || !(host === '127.0.0.1:' + MCP_PORT || host === 'localhost:' + MCP_PORT)) return send(403, { error: 'forbidden' });
+      let u; try { u = new URL(req.url, base); } catch { return send(400, { error: 'bad url' }); }
+      const parts = u.pathname.split('/').filter(Boolean);
+      if (parts.length < 2 || parts[1] !== token || !['mcp', 'sse', 'messages'].includes(parts[0])) return send(404, { error: 'not found' });
+      const kind = parts[0];
+      if (req.method === 'OPTIONS') return send(204);
+      if (kind === 'sse' && req.method === 'GET') {   // older SSE transport: the answers come back down this stream
+        const sid = crypto.randomBytes(12).toString('hex');
+        res.writeHead(200, Object.assign({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' }, cors));
+        res.write('event: endpoint\ndata: ' + base + '/messages/' + token + '?sid=' + sid + '\n\n');
+        mcpSse.set(sid, res);
+        const ka = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 20000);
+        req.on('close', () => { clearInterval(ka); mcpSse.delete(sid); });
+        return;
+      }
+      if (req.method !== 'POST' || kind === 'sse') return send(405, { error: 'use POST' }, { Allow: 'POST' });
       let data = ''; req.on('data', d => { data += d; if (data.length > 5e6) req.destroy(); });
       req.on('end', async () => {
         let m; try { m = JSON.parse(data); } catch { return send(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); }
-        if (m.id === undefined) return send(202);
-        const ok = (result) => send(200, { jsonrpc: '2.0', id: m.id, result }), bad = (code, message) => send(200, { jsonrpc: '2.0', id: m.id, error: { code, message } });
-        try {
-          if (m.method === 'initialize') return ok({ protocolVersion: (m.params && m.params.protocolVersion) || '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'country-motion', version: app.getVersion() } });
-          if (m.method === 'ping') return ok({});
-          if (m.method === 'tools/list') return ok({ tools: JSON.parse(await mcpRender('window.CMAgent ? window.CMAgent.manifestJSON() : "[]"')) });
-          if (m.method === 'tools/call') {
-            const p = m.params || {};
-            const out = await mcpRender('window.CMAgent.execJSON(' + JSON.stringify(JSON.stringify({ name: p.name, args: p.arguments || {} })) + ')');
-            return ok({ content: [{ type: 'text', text: String(out).slice(0, 60000) }] });
-          }
-          return bad(-32601, 'Method not found');
-        } catch (err) { return ok({ content: [{ type: 'text', text: 'Error: ' + (err && err.message || err) }], isError: true }); }
+        const rs = (await Promise.all((Array.isArray(m) ? m : [m]).map(mcpHandle))).filter(Boolean);
+        const body = Array.isArray(m) ? (rs.length ? rs : undefined) : rs[0];
+        if (kind === 'messages') {
+          const s = mcpSse.get(u.searchParams.get('sid'));
+          if (!s) return send(404, { error: 'unknown session' });
+          send(202); for (const r of rs) { try { s.write('event: message\ndata: ' + JSON.stringify(r) + '\n\n'); } catch {} }
+          return;
+        }
+        if (body === undefined) return send(202);
+        const acc = String(req.headers.accept || '');
+        if (/text\/event-stream/.test(acc) && !/application\/json|\*\/\*/.test(acc)) {
+          res.writeHead(200, Object.assign({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' }, cors));
+          return res.end('event: message\ndata: ' + JSON.stringify(body) + '\n\n');
+        }
+        send(200, body);
       });
     });
-    srv.on('error', (err) => resolve({ ok: false, error: err.code === 'EADDRINUSE' ? 'Port ' + MCP_PORT + ' is already in use.' : err.message }));
-    srv.listen(MCP_PORT, '127.0.0.1', () => { mcpSrv = srv; resolve({ ok: true, url: 'http://127.0.0.1:' + MCP_PORT + '/mcp/' + token }); });
+    srv.requestTimeout = 0; srv.timeout = 0;
+    srv.on('error', (err) => resolve({ ok: false, error: err.code === 'EADDRINUSE' ? 'Port ' + MCP_PORT + ' is already in use (close other copies of Country Motion).' : err.message }));
+    srv.listen(MCP_PORT, '127.0.0.1', () => {
+      mcpSrv = srv;
+      let bridge = '';
+      try { fs.mkdirSync(dataDir(), { recursive: true }); bridge = path.join(dataDir(), 'cm-mcp-bridge.js'); fs.writeFileSync(bridge, '(' + cmBridge.toString() + ')();\n'); } catch { bridge = ''; }
+      resolve({ ok: true, url: base + '/mcp/' + token, sseUrl: base + '/sse/' + token, exe: process.execPath, bridge });
+    });
   });
 }
 ipcMain.handle('mcp-set', async (e, o) => {
@@ -286,6 +371,7 @@ function createWindow() {
       backgroundThrottling: false   // keeps video export running at full speed if the window is covered
     }
   });
+  mainWin = win;
   win.setMenuBarVisibility(false);            // File / Edit / View / Window bar stays hidden (Windows + Linux)
   const saveFS = () => writePrefs({ ...readPrefs(), fullscreen: win.isFullScreen() });
   win.on('enter-full-screen', saveFS);
