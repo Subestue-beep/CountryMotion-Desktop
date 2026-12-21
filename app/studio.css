@@ -1,0 +1,25 @@
+/* Video + Flag editors: same look as the Animation editor. html prefix outranks the editors' own injected styles. */
+html #ve,html #fm{background:var(--bg);color:var(--tx);font:calc(12px*var(--k,1)) "Inter","Segoe UI",Roboto,Arial,sans-serif;gap:2px;padding:2px}
+html #ve{grid-template-columns:260px minmax(0,1fr) 280px;grid-template-rows:auto minmax(0,1fr) 262px 22px}
+html #ve .top,html #fm .top{background:var(--p);border-bottom:1px solid #1a1a1a;padding:3px 6px;gap:3px;min-height:34px}
+html #ve .top b,html #fm .top b{margin-right:10px}
+html #ve .bin,html #ve .side,html #fm .side,html #fm .tools,html #ve .tl{background:var(--p);border:1px solid #1a1a1a;padding:6px}
+html #ve .tl{padding:0}
+html #ve .stage,html #fm .stage{border:1px solid #1a1a1a}
+html #ve :is(button,select,textarea,input:not([type=range],[type=color],[type=checkbox])),html #fm :is(button,select,input:not([type=range],[type=color],[type=checkbox])),html #fmpvm :is(button,select){background:var(--p2);color:var(--tx);border:1px solid #1a1a1a;border-radius:3px;padding:.22em .6em;box-shadow:inset 0 1px 0 #ffffff12}
+html :is(#ve,#fm,#fmpvm) button:hover{filter:brightness(1.18)}
+html #ve button.on,html #fm button.on{background:var(--ac);color:#fff}
+html #ve button.pri,html #fm button.pri{background:#2e7d46;color:#fff;font-weight:600}
+html #ve h4,html #fm h4{margin:10px -6px 6px;padding:4px 8px;background:#0003;border-block:1px solid #1a1a1a;color:var(--tx);font-size:inherit;font-weight:600;letter-spacing:0;text-transform:none}
+html #ve h4:first-child,html #fm h4:first-child{margin-top:-6px}
+html #ve .tabs{gap:1px}
+html #ve .vit,html #ve .vit img,html #ve .vico,html #ve .vcl,html #fm .sw i{border-radius:3px}
+html #ve :is(.verow,.velab){background:var(--p);color:var(--mu)}
+html #ve .verow:nth-child(odd){filter:brightness(1.08)}
+html #ve .veru{background:var(--p2)}
+html #ve .tlh{border-bottom:1px solid #1a1a1a;padding:3px 6px;gap:3px}
+html #ve .st,html #fm .st{background:var(--p);color:var(--mu);padding:3px 8px}
+html #fm .tools{gap:2px;padding:2px}
+html #fm .tools button{width:46px;height:44px;font-size:18px}
+html #ve canvas,html #fm .stage canvas{box-shadow:0 0 0 1px #000}
+@media(max-width:900px){html #ve{grid-template-columns:200px minmax(0,1fr) 220px}}
