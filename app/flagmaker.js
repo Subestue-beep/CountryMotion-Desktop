@@ -147,7 +147,7 @@ function doUndo(){if(!undo.length)return;redo.push(cur());restore(undo.pop())}
 function doRedo(){if(!redo.length)return;undo.push(cur());restore(redo.pop())}
 
 /* rendering */
-function drawObj(g,o){g.save();g.globalAlpha=o.op;
+function drawObj(g,o){if(o.hidden)return;g.save();g.globalAlpha=o.op;
  if(o.t=="line"){g.strokeStyle=o.fill;g.lineWidth=o.w;g.lineCap="round";g.beginPath();g.moveTo(o.x,o.y);g.lineTo(o.x2,o.y2);g.stroke()}
  else{g.translate(o.x,o.y);g.rotate(o.rot);g.scale(o.fx*o.w/100,o.fy*o.h/100);
   if(o.t=="img"){g.drawImage(o.im,-50,-50,100,100)}else{g.translate(-50,-50);g.fillStyle=o.fill;g.fill(PATHS[o.k],"nonzero")}}
@@ -158,8 +158,9 @@ function corners(o){const c=Math.cos(o.rot),s=Math.sin(o.rot),hw=o.w/2,hh=o.h/2;
 const hs=()=>9*W/cv.getBoundingClientRect().width;
 function handles(o){if(o.t=="line")return[[o.x,o.y,"p1"],[o.x2,o.y2,"p2"]];const c=corners(o),m=[(c[0][0]+c[1][0])/2,(c[0][1]+c[1][1])/2],u=[Math.sin(o.rot),-Math.cos(o.rot)],d=hs()*3;return[...c.map((p,i)=>[p[0],p[1],"s"+i]),[m[0]+u[0]*d,m[1]+u[1]*d,"rot"]]}
 function render(){comp(cx);if(guide&&drag&&drag.m=="move"){cx.save();cx.strokeStyle="#f0abfc";cx.lineWidth=hs()/5;cx.setLineDash([hs(),hs()/2]);cx.beginPath();if(guide.v){cx.moveTo(W/2,0);cx.lineTo(W/2,H)}if(guide.h){cx.moveTo(0,H/2);cx.lineTo(W,H/2)}cx.stroke();cx.restore()}const o=sel;if(o&&tool=="select"){const h=hs();cx.save();cx.strokeStyle="#3b82f6";cx.lineWidth=h/4;cx.setLineDash([h,h/2]);if(o.t!="line"){const c=corners(o);cx.beginPath();c.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();cx.stroke()}cx.setLineDash([]);handles(o).forEach(p=>{cx.fillStyle=p[2]=="rot"?"#22c55e":"#fff";cx.beginPath();cx.arc(p[0],p[1],h/1.6,0,7);cx.fill();cx.stroke()});cx.restore()}}
-function selUI(){const d=$("#fmsel");if(!d)return;if(!sel){d.innerHTML="<small style='color:#9aa3b2'>Nothing selected</small>";return}
-d.innerHTML=["Front","Forward ↑","Backward ↓","Back","Duplicate","Flip ↔","Flip ↕","Delete"].map(n=>`<button data-sa="${n}">${n}</button>`).join("")}
+function objLabel(o){return o.name||({line:"Line",img:"Image",s:"Shape"}[o.t]||"Layer")}
+function selUI(){const d=$("#fmsel");if(!d)return;if(!sel){d.innerHTML=`<small style='color:#9aa3b2'>Nothing selected</small><button data-sa="Clear layers">Clear layers</button>`;return}
+d.innerHTML=`<small style="width:100%;color:#9aa3b2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Layer: ${esc(objLabel(sel))}${sel.locked?" · locked":""}${sel.hidden?" · hidden":""}</small>`+["Rename","Hide / Show","Lock / Unlock","Front","Forward ↑","Backward ↓","Back","Duplicate","Flip ↔","Flip ↕","Delete","Clear layers"].map(n=>`<button data-sa="${n}">${n}</button>`).join("")}
 
 /* zoom / pan / snap */
 function applyZ(){if(zm<=1.001){zm=1;pnx=pny=0}else{const r=$("#fmst").getBoundingClientRect(),w=cv.offsetWidth*zm,h=cv.offsetHeight*zm,mx=Math.max(0,(w-r.width)/2+60),my=Math.max(0,(h-r.height)/2+60);pnx=Math.max(-mx,Math.min(mx,pnx));pny=Math.max(-my,Math.min(my,pny))}
@@ -198,15 +199,15 @@ function bucket(p){const t=document.createElement("canvas");t.width=W;t.height=H
  pc.putImageData(out,0,0)}
 
 /* object creation */
-function add(o){snap();o.id=uid++;o.op=o.op??alpha;objs.push(o);sel=o;setTool("select");selUI();render();return o}
-function addShape(k){add({t:"s",k,x:W/2,y:H/2,w:Math.min(W,H)*.35,h:Math.min(W,H)*.35,rot:0,fx:1,fy:1,fill:color,op:alpha})}
+function add(o){snap();o.id=uid++;o.op=o.op??alpha;o.hidden=!!o.hidden;o.locked=!!o.locked;o.name=o.name||({line:"Line",img:"Image",s:"Shape"}[o.t]||"Layer");objs.push(o);sel=o;setTool("select");selUI();render();return o}
+function addShape(k){add({t:"s",k,name:(CAT[k]&&CAT[k][0])||"Shape",x:W/2,y:H/2,w:Math.min(W,H)*.35,h:Math.min(W,H)*.35,rot:0,fx:1,fy:1,fill:color,op:alpha})}
 function addImg(f){const u=URL.createObjectURL(f),im=new Image;im.onload=()=>{const a=im.naturalWidth/im.naturalHeight||1,w=Math.min(W,H*a)*.5;add({t:"img",im,src:null,x:W/2,y:H/2,w,h:w/a,rot:0,fx:1,fy:1,op:1,url:u});st("Image added. Drag, scale or turn it.")};im.onerror=()=>st("Could not load that image.");im.src=u}
 
 /* pointer handling */
 function down(e){if(e.button==1||e.button==2||(e.button==0&&space)){e.preventDefault();cv.setPointerCapture(e.pointerId);drag={m:"pan",x:e.clientX,y:e.clientY,px:pnx,py:pny};return}if(e.button>0)return;cv.setPointerCapture(e.pointerId);const p=pos(e);
- if(tool=="select"){let m=null;if(sel){const h=hs()*1.3;for(const q of handles(sel))if(Math.hypot(q[0]-p.x,q[1]-p.y)<=h){m=q[2];break}}
+ if(tool=="select"){let m=null;if(sel&&!sel.locked){const h=hs()*1.3;for(const q of handles(sel))if(Math.hypot(q[0]-p.x,q[1]-p.y)<=h){m=q[2];break}}
   if(m){snap();drag={m,o:sel,p0:p,s:{...sel}};return}
-  const o=[...objs].reverse().find(o=>hit(o,p));sel=o||null;selUI();if(o){snap();drag={m:"move",o,p0:p,s:{...o}};if(o.op!=null)$("#fmop").value=Math.round(o.op*100)}render();return}
+  const o=[...objs].reverse().find(o=>!o.hidden&&hit(o,p));sel=o||null;selUI();if(o){if(o.locked){st("This layer is locked. Unlock it from Selected to move it.");render();return}snap();drag={m:"move",o,p0:p,s:{...o}};if(o.op!=null)$("#fmop").value=Math.round(o.op*100)}render();return}
  if(tool=="pick"){color=sample(p);setCol(color);st("Picked "+color);if(sel&&sel.t=="s"){}return}
  if(tool=="bucket"){snap();bucket(p);render();return}
  if(tool=="brush"||tool=="eraser"){snap();drag={m:"paint",last:p};dot(p);render();return}
@@ -221,13 +222,15 @@ function move(e){if(!drag)return;if(drag.m=="pan"){pnx=drag.px+e.clientX-drag.x;
  else if(d.m[0]=="s"){const c=Math.cos(-o.rot),s=Math.sin(-o.rot),x=p.x-o.x,y=p.y-o.y,lx=Math.abs(x*c-y*s),ly=Math.abs(x*s+y*c);
   if(e.shiftKey){o.w=Math.max(6,lx*2);o.h=Math.max(6,ly*2)}else{const k=Math.max(lx/(d.s.w/2),ly/(d.s.h/2),.02);o.w=Math.max(6,d.s.w*k);o.h=Math.max(6,d.s.h*k)}}
  render()}
-function up(){if(!drag)return;if(drag.m=="line"&&tmp){const o=tmp;tmp=null;if(Math.hypot(o.x2-o.x,o.y2-o.y)>3){snap();o.id=uid++;objs.push(o);sel=o;selUI()}}
+function up(){if(!drag)return;if(drag.m=="line"&&tmp){const o=tmp;tmp=null;if(Math.hypot(o.x2-o.x,o.y2-o.y)>3){snap();o.id=uid++;o.name="Line";o.hidden=false;o.locked=false;objs.push(o);sel=o;selUI()}}
  else if(drag.m=="line"){}
  drag=null;guide=null;render()}
 
 function setCol(c){color=c;$("#fmcol").value=c;$("#fmhex").textContent=c;updCursor();if(sel&&sel.t!="img"){sel.fill=c;render()}}
-function act(n){const o=sel;if(!o)return;snap();const i=objs.indexOf(o);
- if(n=="Forward ↑"){if(i<objs.length-1){objs.splice(i,1);objs.splice(i+1,0,o)}}else if(n=="Backward ↓"){if(i>0){objs.splice(i,1);objs.splice(i-1,0,o)}}
+function act(n){if(n=="Clear layers"){if(!objs.length)return;if(!confirm("Clear every shape, image and line layer? Painted marks will stay."))return;snap();objs=[];sel=null;selUI();render();st("Cleared all object layers.");return}const o=sel;if(!o)return;if(o.locked&&!["Lock / Unlock","Hide / Show","Rename"].includes(n)){st("Unlock this layer before changing it.");return}snap();const i=objs.indexOf(o);
+ if(n=="Rename"){const v=prompt("Layer name",objLabel(o));if(v==null){undo.pop();return}o.name=v.trim().slice(0,40)||objLabel(o)}
+ else if(n=="Hide / Show")o.hidden=!o.hidden;else if(n=="Lock / Unlock")o.locked=!o.locked;
+ else if(n=="Forward ↑"){if(i<objs.length-1){objs.splice(i,1);objs.splice(i+1,0,o)}}else if(n=="Backward ↓"){if(i>0){objs.splice(i,1);objs.splice(i-1,0,o)}}
  else if(n=="Front"){objs.splice(i,1);objs.push(o)}else if(n=="Back"){objs.splice(i,1);objs.unshift(o)}
  else if(n=="Duplicate"){const c={...o,id:uid++,x:o.x+W*.03,y:o.y+W*.03};if(o.t=="line"){c.x2+=W*.03;c.y2+=W*.03}objs.push(c);sel=c}
  else if(n=="Flip ↔")o.fx*=-1;else if(n=="Flip ↕")o.fy*=-1;else if(n=="Delete"){objs.splice(i,1);sel=null}

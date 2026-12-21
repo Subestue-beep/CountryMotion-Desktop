@@ -280,6 +280,11 @@ Main menu > Make > **Video editor**. Create a new video or open a saved one.
 ## Draw & Rig Studio (2D)
 Open a 2D project and press **Draw & Rig Studio** in the left panel. Import pictures, remove plain backgrounds, draw, add bones (body first, then limbs), test the pose, then animate with the bone sliders. **AI auto rig** can place the bones for you with a Gemini or Groq key (the picture is sent to that service). Code: `app/drawrig.js`.
 
+## v1.20.5
+
+- **Editor Priority 1 controls**: video tracks can now be renamed (double-click the label), hidden/shown and locked/unlocked. Hidden tracks are omitted from preview and playback; locked tracks cannot be trimmed, moved or edited.
+- **Flag layers**: shapes, lines and imported images now have named layers with rename, hide/show, lock/unlock, opacity, duplicate, ordering and clear-layer controls. These changes remain compatible with existing saved flags and participate in undo/redo.
+
 ## v1.20.0
 - **2D UI in 3D projects**: Library > **2D UI**. Add 2D images (several at once) that lie flat on the screen over the 3D view. They ignore the 3D camera, are keyframable and are exported. Choose Centre or a corner for new pictures; a selected picture has quick position buttons. The 2D data panels are there too. Code: `app/v1200.js` (`UI2DUI`).
 - **3D countryball pictures**: in 3D projects the Library > Countryballs cards show small rendered 3D balls (`cbThumb3D` in `app/v1200.js`). 2D projects keep the flat drawings.

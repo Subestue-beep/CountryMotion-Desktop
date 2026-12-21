@@ -36,14 +36,17 @@ async function fishTTS(key,ref,text){if(window.desktop&&window.desktop.fishTTS){
 /* ---------------- state ---------------- */
 let el,cv,g,P=null,sel=null,t=0,playing=false,pt0=0,pb0=0,pxs=80,dirty=false,undo=[],redo=[],exporting=false,raf=0,tab="anim",snapOn=true,toastT=0;
 const AS={},MEDIA={},IMGS={};   /* asset cache, media elements, image elements */
-const newProject=(o)=>({id:null,name:"My video",orient:"h",res:720,fps:30,bg:"#000000",clips:[],...o});
+const trackDefaults=()=>Object.fromEntries(TRK.map(r=>[r.id,{name:r.label,locked:false,hidden:false}]));
+const newProject=(o)=>({id:null,name:"My video",orient:"h",res:720,fps:30,bg:"#000000",clips:[],tracks:trackDefaults(),...o});
+function ensureTracks(){if(!P)return;P.tracks=P.tracks||{};TRK.forEach(r=>{const q=P.tracks[r.id]||{};P.tracks[r.id]={name:q.name||r.label,locked:!!q.locked,hidden:!!q.hidden}})}
+const trackInfo=id=>(ensureTracks(),P.tracks[id]);
 const projDur=()=>Math.max(1,...P.clips.map(c=>c.start+c.dur));
 const dims=()=>RES[P.orient][P.res];
 const clipBy=id=>P&&P.clips.find(c=>c.id===id);
 function toast(m,bad){const e=$("#vest");if(!e)return;e.textContent=m;e.style.color=bad?"#ff8a80":"#9aa3b2";clearTimeout(toastT)}
 const mark=()=>{dirty=true};
 function snapU(){mark();undo.push(JSON.stringify(P));if(undo.length>60)undo.shift();redo=[]}
-function restoreU(j){const s=JSON.parse(j);const id=P.id;P=s;P.id=id;sel=P.clips.some(c=>c.id===sel)?sel:null;sizeCv();tlRender();insp();draw0()}
+function restoreU(j){const s=JSON.parse(j);const id=P.id;P=s;P.id=id;ensureTracks();sel=P.clips.some(c=>c.id===sel)?sel:null;sizeCv();tlRender();insp();draw0()}
 function doUndo(){if(!undo.length)return;redo.push(JSON.stringify(P));restoreU(undo.pop());mark()}
 function doRedo(){if(!redo.length)return;undo.push(JSON.stringify(P));restoreU(redo.pop());mark()}
 
@@ -81,12 +84,12 @@ function drawClip(x,c,tt,W,H){const k=H/720,f=fxAt(c,tt);if(f.a<=0)return;let w,
  else{x.filter=filt(c,k,f.bl);try{x.drawImage(src,-w/2,-h/2,w,h)}catch{}}
  x.restore();x.filter="none"}
 function render(x,tt,W,H){x.setTransform(1,0,0,1,0,0);x.filter="none";x.globalAlpha=1;x.fillStyle=P.bg||"#000";x.fillRect(0,0,W,H);
- const cs=P.clips.filter(c=>c.kind!=="audio"&&tt>=c.start-1e-6&&tt<c.start+c.dur).sort((a,b)=>(ZORD[a.track]-ZORD[b.track])||(a.start-b.start));cs.forEach(c=>drawClip(x,c,tt,W,H))}
+ const cs=P.clips.filter(c=>c.kind!=="audio"&&!trackInfo(c.track).hidden&&tt>=c.start-1e-6&&tt<c.start+c.dur).sort((a,b)=>(ZORD[a.track]-ZORD[b.track])||(a.start-b.start));cs.forEach(c=>drawClip(x,c,tt,W,H))}
 function draw0(){if(!cv||!P||exporting)return;render(g,t,cv.width,cv.height);const tm=$("#vetm");tm&&(tm.textContent=fmt(t)+" / "+fmt(projDur()));movePH()}
 const fmt=s=>{s=Math.max(0,s);const m=Math.floor(s/60),r=s-m*60;return m+":"+(r<10?"0":"")+r.toFixed(2)}
 
 /* ---------------- playback ---------------- */
-function syncMedia(tt,play){for(const c of P.clips){if(c.kind!=="video"&&c.kind!=="audio")continue;const m=MEDIA[c.id];if(!m)continue;const on=tt>=c.start&&tt<c.start+c.dur;
+function syncMedia(tt,play){for(const c of P.clips){if(c.kind!=="video"&&c.kind!=="audio")continue;const m=MEDIA[c.id];if(!m)continue;const on=!trackInfo(c.track).hidden&&tt>=c.start&&tt<c.start+c.dur;
   if(on){const want=(c.in||0)+(tt-c.start)*(c.speed||1);m.playbackRate=clamp(c.speed||1,.0625,16);m.volume=clamp(vol(c,tt),0,1);
    if(play){if(m.paused){try{m.currentTime=want}catch{}m.play().catch(()=>{})}else if(Math.abs(m.currentTime-want)>.35)try{m.currentTime=want}catch{}}
    else{m.pause();if(Math.abs(m.currentTime-want)>.03)try{m.currentTime=want}catch{}}}
@@ -114,7 +117,7 @@ function splitAt(){const list=sel?[clipBy(sel)]:P.clips.filter(c=>t>c.start+.05&
 const LW=78,RH=44;
 function tlRender(){const inn=$("#vein");if(!inn||!P)return;const D=Math.max(projDur()+6,66);inn.style.width=(LW+D*pxs)+"px";inn.style.height=(22+TRK.length*RH)+"px";
  let h=`<div class=veru id=veru>`;const step=pxs>=160?.5:pxs>=60?1:pxs>=30?5:10;for(let s=0;s<=D;s+=step){h+=`<span style="left:${LW+s*pxs}px">${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}</span>`}h+=`</div>`;
- TRK.forEach((r,i)=>{h+=`<div class=verow data-tr=${r.id} style="top:${22+i*RH}px;height:${RH}px"><div class=velab>${r.label}</div>`;
+ TRK.forEach((r,i)=>{const q=trackInfo(r.id);h+=`<div class="verow${q.hidden?" muted":""}" data-tr=${r.id} style="top:${22+i*RH}px;height:${RH}px"><div class=velab title="Double-click to rename"><button class=trctl data-track=${r.id} data-tra=visible title="${q.hidden?"Show":"Hide"} track">${q.hidden?"◌":"◉"}</button><button class=trctl data-track=${r.id} data-tra=locked title="${q.locked?"Unlock":"Lock"} track">${q.locked?"🔒":"🔓"}</button><span data-track=${r.id} data-tra=rename>${esc(q.name)}</span></div>`;
   P.clips.filter(c=>c.track===r.id).forEach(c=>{const a=AS[c.src],bad=c.src&&!a&&c.kind!=="text",bg=c.kind==="image"&&a?`background-image:url(${a.url});background-size:auto 100%`:"";
    h+=`<div class="vcl k-${c.kind}${c.id===sel?" on":""}${bad?" bad":""}" data-id=${c.id} style="left:${LW+c.start*pxs}px;width:${Math.max(8,c.dur*pxs)}px;${bg}"><i class=lh></i><span>${esc(c.kind==="text"?String(c.text||"").split("\n")[0]:c.name||c.kind)}</span><i class=rh></i></div>`});h+=`</div>`});
  h+=`<div class=veph id=veph></div>`;inn.innerHTML=h;movePH()}
@@ -122,16 +125,16 @@ function movePH(){const p=$("#veph");if(p)p.style.left=(LW+t*pxs)+"px"}
 function scrollTo(){const sc=$("#vesc");if(!sc||!playing)return;const x=LW+t*pxs;if(x>sc.scrollLeft+sc.clientWidth-40||x<sc.scrollLeft+LW)sc.scrollLeft=Math.max(0,x-sc.clientWidth/3)}
 let drag=null,rq=0;
 const edges=(ex)=>{const e=[0,t];P.clips.forEach(c=>{if(c.id!==ex){e.push(c.start,c.start+c.dur)}});return e};
-function tlDown(e){const cl=e.target.closest(".vcl");
+function tlDown(e){if(e.target.closest("[data-tra]"))return;const cl=e.target.closest(".vcl");
  if(!cl){if(e.target.closest("#veru")||e.target.closest(".verow")){const sc=$("#vesc"),r=sc.getBoundingClientRect();setT((e.clientX-r.left+sc.scrollLeft-LW)/pxs,1);const mv=ev=>setT((ev.clientX-r.left+sc.scrollLeft-LW)/pxs,1),up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up)};addEventListener("pointermove",mv);addEventListener("pointerup",up);sel=null;tlRender();insp()}return}
- e.preventDefault();const c=clipBy(cl.dataset.id);if(!c)return;if(sel!==c.id){sel=c.id;insp()}snapU();
+ e.preventDefault();const c=clipBy(cl.dataset.id);if(!c)return;if(trackInfo(c.track).locked)return toast("Unlock this track before editing its clips.",1);if(sel!==c.id){sel=c.id;insp()}snapU();
  drag={id:c.id,mode:e.target.classList.contains("lh")?"l":e.target.classList.contains("rh")?"r":"m",x0:e.clientX,s0:c.start,i0:c.in||0,d0:c.dur,tr0:c.track,moved:0};tlRender();
  addEventListener("pointermove",tlMove);addEventListener("pointerup",tlUp)}
 function tlMove(e){if(!drag)return;const c=clipBy(drag.id);if(!c)return;drag.moved=1;const dx=(e.clientX-drag.x0)/pxs,sp=c.speed||1,th=8/pxs,E=snapOn?edges(c.id):[],a=AS[c.src],maxSrc=(c.kind==="video"||c.kind==="audio")&&a&&a.dur?a.dur:Infinity;
  const sn=v=>{if(!snapOn)return v;let b=v,bd=th;E.forEach(q=>{if(Math.abs(q-v)<bd){bd=Math.abs(q-v);b=q}});return b};
  if(drag.mode==="m"){let s=Math.max(0,drag.s0+dx);const s1=sn(s),s2=sn(s+c.dur)-c.dur;s=Math.abs(s1-s)<=Math.abs(s2-s)?s1:s2;c.start=Math.max(0,s);
   const row=(document.elementFromPoint(e.clientX,e.clientY)||{}).closest&&document.elementFromPoint(e.clientX,e.clientY).closest(".verow");
-  if(row){const r=TRK.find(q=>q.id===row.dataset.tr),ok=c.kind==="audio"?r.k==="a":c.kind==="text"?r.k==="t":r.k==="v";if(ok)c.track=r.id}}
+  if(row){const r=TRK.find(q=>q.id===row.dataset.tr),ok=c.kind==="audio"?r.k==="a":c.kind==="text"?r.k==="t":r.k==="v";if(ok&&!trackInfo(r.id).locked)c.track=r.id}}
  else if(drag.mode==="r"){let d=sn(drag.s0+drag.d0+dx)-drag.s0;d=Math.max(.1,d);d=Math.min(d,(maxSrc-drag.i0)/sp);c.dur=d}
  else{let d=sn(drag.s0+dx)-drag.s0;d=clamp(d,-drag.s0,drag.d0-.1);if(drag.i0+d*sp<0)d=-drag.i0/sp;c.start=drag.s0+d;c.in=drag.i0+d*sp;c.dur=drag.d0-d}
  if(!rq){rq=requestAnimationFrame(()=>{rq=0;tlRender();draw0()})}}
@@ -268,8 +271,8 @@ function css(){if($("#vecss"))return;const s=document.createElement("style");s.i
 #ve .tlh{display:flex;gap:6px;align-items:center;padding:5px 10px;border-bottom:1px solid #000;flex-wrap:wrap}#ve #vetm{font-variant-numeric:tabular-nums;min-width:120px}
 #ve .vesc{position:relative;flex:1;overflow:auto;min-height:0}#ve .vein{position:relative;user-select:none}
 #ve .veru{position:absolute;left:0;right:0;top:0;height:22px;background:#23262d;border-bottom:1px solid #000;cursor:pointer}#ve .veru span{position:absolute;top:4px;font-size:11px;color:#9aa3b2;padding-left:3px;border-left:1px solid #555;height:14px;line-height:12px}
-#ve .verow{position:absolute;left:0;right:0;border-bottom:1px solid #000;background:#1d2026}#ve .verow:nth-child(odd){background:#20232a}
-#ve .velab{position:sticky;left:0;z-index:3;width:${LW}px;height:100%;background:#2a2e36;border-right:1px solid #000;padding:4px 6px;font-size:11px;color:#9aa3b2;display:flex;align-items:center}
+#ve .verow{position:absolute;left:0;right:0;border-bottom:1px solid #000;background:#1d2026}#ve .verow:nth-child(odd){background:#20232a}#ve .verow.muted{opacity:.48}
+#ve .velab{position:sticky;left:0;z-index:3;width:${LW}px;height:100%;background:#2a2e36;border-right:1px solid #000;padding:4px 3px;font-size:11px;color:#9aa3b2;display:flex;align-items:center;gap:2px;overflow:hidden}.velab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:text}.trctl{border:0!important;background:transparent!important;padding:1px!important;font-size:11px;line-height:1;min-width:15px}
 #ve .vcl{position:absolute;top:3px;height:${RH-6}px;border-radius:6px;border:1px solid #0006;color:#fff;font-size:12px;overflow:hidden;white-space:nowrap;cursor:grab;display:flex;align-items:center;padding:0 10px;text-shadow:0 1px 2px #000}
 #ve .vcl span{pointer-events:none;overflow:hidden;text-overflow:ellipsis}#ve .vcl.k-video{background:#7c3aed}#ve .vcl.k-image{background-color:#0e7490}#ve .vcl.k-text{background:#d97706}#ve .vcl.k-audio{background:#15803d}#ve .vcl.bad{background:#7f1d1d}#ve .vcl.on{outline:2px solid #fff;z-index:2}
 #ve .vcl i{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;background:#fff3}#ve .vcl .lh{left:0}#ve .vcl .rh{right:0}
@@ -293,6 +296,7 @@ function build(){if(el)return;css();css2();el=document.createElement("div");el.i
 function bind(){
  el.addEventListener("keydown",e=>e.stopPropagation());el.addEventListener("keyup",e=>e.stopPropagation());
  el.addEventListener("click",async e=>{const b=e.target.closest("button,.vit"),d=b&&b.dataset;if(!b)return;
+  if(d.tra){const q=trackInfo(d.track);snapU();if(d.tra==="visible")q.hidden=!q.hidden;else if(d.tra==="locked")q.locked=!q.locked;else return;tlRender();draw0();toast(q.hidden?"Track hidden.":q.locked?"Track locked.":"Track unlocked.");return}
   if(d.tab){tab=d.tab;return fillBin()}
   if(d.vdel){e.stopPropagation();if(!b.dataset.c){b.dataset.c=1;b.textContent="?";setTimeout(()=>{b.isConnected&&(delete b.dataset.c,b.innerHTML="&times;")},2500);return}const id=d.vdel;await del(id.startsWith("a:")?"anim":"assets",id.startsWith("a:")?id.slice(2):id);delete AS[id];return fillBin()}
   if(d.vid){const r=await get("anim",d.vid);return r&&addVideo(r)}if(d.img){const r=await get("assets",d.img);return r&&addImage(r)}if(d.aud){const r=await get("assets",d.aud);return r&&addAudio(r)}if(d.txt)return addText(d.txt);
@@ -301,6 +305,7 @@ function bind(){
    if(c&&d.act==="center"){snapU();c.x=.5;c.y=.5;fill();draw0()}if(c&&d.act==="fit"){snapU();c.x=.5;c.y=.5;c.sc=1;c.rot=0;c.op=1;c.flip=0;fill();draw0()}return}
   const i=b.id;if(i==="vex")close(1);else if(i==="venew"){if(!dirty||confirm("Start a new video? Unsaved work will be lost."))newProj({orient:P.orient,res:P.res})}else if(i==="veopen")pickProject();else if(i==="vesave")saveProj();else if(i==="veun")doUndo();else if(i==="vere")doRedo();else if(i==="veexp")exportVideo();
   else if(i==="vepl")playing?pause():play();else if(i==="vesp")splitAt();else if(i==="vedl"){sel&&delClip(sel)}else if(i==="vesn"){snapOn=!snapOn;b.classList.toggle("on",snapOn)}});
+ el.addEventListener("dblclick",e=>{const q=e.target.closest("[data-tra=rename]");if(!q)return;const t=trackInfo(q.dataset.track),n=prompt("Track name",t.name);if(n==null)return;const name=n.trim().slice(0,28);if(!name)return;snapU();t.name=name;tlRender();mark()});
  el.addEventListener("input",inspInput);el.addEventListener("change",e=>{sn1=0;if(e.target.dataset&&(e.target.dataset.p==="name"))tlRender()});
  $("#vein").addEventListener("pointerdown",tlDown);$("#vezm").oninput=e=>{pxs=+e.target.value;tlRender()};
  $("#vesc").addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();pxs=clamp(pxs*(e.deltaY<0?1.15:1/1.15),15,300);$("#vezm").value=pxs;tlRender()}},{passive:false});
